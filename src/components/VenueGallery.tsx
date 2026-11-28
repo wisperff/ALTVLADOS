@@ -10,12 +10,22 @@ type VenuePhoto = {
   label: string;
 };
 
-function nearestIndex(track: HTMLOListElement) {
-  const slides = Array.from(track.children) as HTMLElement[];
+function scrollStops(track: HTMLOListElement) {
+  const end = Math.max(0, track.scrollWidth - track.clientWidth);
+  const stops = [0];
+  for (const slide of Array.from(track.children) as HTMLElement[]) {
+    const left = Math.max(0, Math.min(slide.offsetLeft, end));
+    if (left > stops[stops.length - 1] + 1 && left < end - 1) stops.push(left);
+  }
+  if (end > 1) stops.push(end);
+  return stops;
+}
+
+function nearestIndex(track: HTMLOListElement, stops = scrollStops(track)) {
   let nearest = 0;
-  for (let index = 1; index < slides.length; index++) {
-    if (Math.abs(slides[index].offsetLeft - track.scrollLeft) <
-        Math.abs(slides[nearest].offsetLeft - track.scrollLeft)) nearest = index;
+  for (let index = 1; index < stops.length; index++) {
+    if (Math.abs(stops[index] - track.scrollLeft) <
+        Math.abs(stops[nearest] - track.scrollLeft)) nearest = index;
   }
   return nearest;
 }
@@ -26,7 +36,7 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
   const selectedRef = useRef(0);
   const programmaticRef = useRef(false);
   const settledRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [selected, setSelected] = useState(0);
+  const [navigation, setNavigation] = useState({ index: 0, last: Math.max(0, photos.length - 1) });
 
   useEffect(() => {
     const track = trackRef.current;
@@ -34,10 +44,14 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
 
     let width = track.clientWidth;
     let frame = 0;
+    const updatePosition = (index: number, stops: number[]) => {
+      selectedRef.current = index;
+      const last = stops.length - 1;
+      setNavigation(previous => previous.index === index && previous.last === last ? previous : { index, last });
+    };
     const syncPosition = () => {
-      const nearest = nearestIndex(track);
-      selectedRef.current = nearest;
-      setSelected(nearest);
+      const stops = scrollStops(track);
+      updatePosition(nearestIndex(track, stops), stops);
     };
     const syncSelection = () => {
       clearTimeout(settledRef.current);
@@ -66,8 +80,11 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
       if (track.clientWidth === width) return;
       width = track.clientWidth;
       clearTimeout(settledRef.current);
-      const slide = track.children[selectedRef.current] as HTMLElement | undefined;
-      if (slide) track.scrollTo({ left: slide.offsetLeft, behavior: 'instant' });
+      const stops = scrollStops(track);
+      const index = Math.max(0, Math.min(selectedRef.current, stops.length - 1));
+      programmaticRef.current = false;
+      updatePosition(index, stops);
+      track.scrollTo({ left: stops[index], behavior: 'instant' });
     };
 
     track.addEventListener('scroll', onScroll, { passive: true });
@@ -76,6 +93,7 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : undefined;
     observer?.observe(track);
     if (!observer) window.addEventListener('resize', onResize);
+    queueNativePosition();
     return () => {
       clearTimeout(settledRef.current);
       cancelAnimationFrame(frame);
@@ -89,16 +107,17 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
 
   function select(index: number) {
     const track = trackRef.current;
-    const next = Math.max(0, Math.min(photos.length - 1, index));
-    const slide = track?.children[next] as HTMLElement | undefined;
-    if (!track || !slide) return;
+    if (!track) return;
+    const stops = scrollStops(track);
+    const next = Math.max(0, Math.min(stops.length - 1, index));
     // Keep the destination synchronous so rapid clicks advance every time.
     clearTimeout(settledRef.current);
     programmaticRef.current = true;
     selectedRef.current = next;
-    setSelected(next);
+    const last = stops.length - 1;
+    setNavigation(previous => previous.index === next && previous.last === last ? previous : { index: next, last });
     track.scrollTo({
-      left: slide.offsetLeft,
+      left: stops[next],
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   }
@@ -113,7 +132,7 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const targets: Record<string, number> = {
       Home: 0,
-      End: photos.length - 1,
+      End: scrollStops(event.currentTarget).length - 1,
     };
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && !(event.key in targets)) return;
     event.preventDefault();
@@ -130,7 +149,7 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
           <li key={photo.src} className="venue-slide" aria-label={`Кадр ${index + 1} из ${photos.length}`}>
             <figure className="gallery-card overflow-hidden border border-edge-subtle bg-panel">
               <div className="venue-slide-image">
-                <Image src={assetPath(photo.src)} alt={photo.alt} fill sizes="(min-width: 1280px) 1152px, calc(100vw - 48px)" className="object-contain" />
+                <Image src={assetPath(photo.src)} alt={photo.alt} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 48px)" className="object-cover" />
               </div>
               <figcaption className="venue-slide-caption">{photo.label}</figcaption>
             </figure>
@@ -139,9 +158,8 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
       </ol>
       {photos.length > 1 && (
         <div className="venue-slider-controls">
-          <button type="button" className="venue-slider-button" aria-controls={trackId} aria-label="Назад — предыдущий кадр" disabled={selected === 0} onClick={() => step(-1)}>Назад</button>
-          <p className="venue-slider-count" role="status" aria-atomic="true"><span className="sr-only">Кадр </span>{selected + 1} / {photos.length}</p>
-          <button type="button" className="venue-slider-button" aria-controls={trackId} aria-label="Дальше — следующий кадр" disabled={selected === photos.length - 1} onClick={() => step(1)}>Дальше</button>
+          <button type="button" className="venue-slider-button" aria-controls={trackId} aria-label="Назад — предыдущий кадр" disabled={navigation.index === 0} onClick={() => step(-1)}>Назад</button>
+          <button type="button" className="venue-slider-button" aria-controls={trackId} aria-label="Дальше — следующий кадр" disabled={navigation.index === navigation.last} onClick={() => step(1)}>Дальше</button>
         </div>
       )}
     </div>
