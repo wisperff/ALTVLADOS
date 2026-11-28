@@ -194,7 +194,6 @@ html.theme-transitioning .site-header { transform: translate3d(0, 0, 0) !importa
 .venue-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
 .venue-slider .gallery-card { height: auto; aspect-ratio: auto; }
 .venue-slide-image { position: relative; aspect-ratio: 4 / 3; background: #111114; }
-.venue-slide-caption { padding: 14px 16px; color: var(--text-primary); font-family: var(--font-tech), monospace; font-size: 14px; line-height: 1.5; letter-spacing: .08em; text-transform: uppercase; }
 .venue-slider-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
 .venue-slider-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 88px; padding: 10px 16px; border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--control-bg); color: var(--text-primary); font-size: 14px; line-height: 1.5; cursor: pointer; }
 .venue-slider-button:hover:not(:disabled) { border-color: var(--accent-ink); background: var(--tonal-surface); }
