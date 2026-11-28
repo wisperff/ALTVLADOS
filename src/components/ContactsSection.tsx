@@ -26,12 +26,12 @@ export function ContactsSection() {
             <h3 className="telegram-heading !mt-6 min-w-0 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{telegram.title}</h3>
             {telegram.href ? (
               <a href={telegram.href} target="_blank" rel="noopener noreferrer" className="button button-primary telegram-cta">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{telegram.longCTA}</span><Icon name="arrowUpRight" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{telegram.buttonLabel}</span><Icon name="arrowUpRight" />
               </a>
             ) : (
               <>
                 <button type="button" disabled aria-describedby="telegram-pending" className="button button-primary telegram-cta disabled:!cursor-not-allowed disabled:!transform-none">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{telegram.longCTA}</span><Icon name="arrowUpRight" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{telegram.buttonLabel}</span><Icon name="arrowUpRight" />
                 </button>
                 <p id="telegram-pending" className="!mt-3 text-xs leading-relaxed text-detail">{telegram.pendingLabel}</p>
               </>

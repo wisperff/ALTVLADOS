@@ -126,7 +126,7 @@ body::after {
   .brand-wordmark small { font-size: 7px; letter-spacing: .12em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ticker-motion { animation-duration: 72s; }
+  .ticker-motion { animation-play-state: paused; will-change: auto; }
   .button { transition: opacity 120ms linear; }
   .button-primary:hover, .button:active, .punk-tag, .punk-sticker,
   .hero-alias span { transform: none; }

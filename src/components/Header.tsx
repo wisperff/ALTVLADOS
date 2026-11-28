@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { site } from '@/data/site';
 import { lockBodyScroll } from '@/lib/scrollLock';
+import { inertOutside } from '@/lib/inertOutside';
 import { getAnchorTarget, navigateToAnchor } from '@/lib/anchorNavigation';
 import { MENU_EXIT_MS, REDUCED_EXIT_MS } from '@/lib/motion';
 import { Icon } from './Icon';
@@ -19,6 +20,7 @@ export function Header() {
   const menuExpanded = menuPhase === 'opening' || menuPhase === 'open';
   const [hidden, setHidden] = useState(false);
   const root = useRef<HTMLElement>(null);
+  const menuLayer = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const hiddenRef = useRef(false);
   const menuOpenRef = useRef(false);
@@ -146,8 +148,17 @@ export function Header() {
   };
 
   useLayoutEffect(() => {
-    if (!menuMounted) return;
-    menuUnlock.current = lockBodyScroll();
+    const layer = menuLayer.current;
+    if (!menuMounted || !layer) return;
+    const unlockScroll = lockBodyScroll();
+    const restoreBackground = inertOutside(layer);
+    menuUnlock.current = () => {
+      try { restoreBackground(); }
+      finally { unlockScroll(); }
+    };
+    if (!layer.contains(document.activeElement) && !document.querySelector('dialog[open]')) {
+      toggle.current?.focus({ preventScroll: true });
+    }
     return releaseMenuScroll;
   }, [menuMounted, releaseMenuScroll]);
 
@@ -346,7 +357,13 @@ export function Header() {
   }, [menuMounted, cancelMenuMotion, closeMenu, dismissImmediately, finishClose]);
 
   return (
-    <>
+    <div
+      ref={menuLayer}
+      id="mobile-menu-dialog"
+      role={menuMounted ? 'dialog' : undefined}
+      aria-modal={menuMounted ? true : undefined}
+      aria-label={menuMounted ? site.ui.navigationLabel : undefined}
+    >
       {menuMounted && (
         <button
           type="button"
@@ -403,7 +420,8 @@ export function Header() {
               className="menu-toggle"
               aria-label={menuExpanded ? site.ui.closeMenu : site.ui.menu}
               aria-expanded={menuExpanded}
-              aria-controls="mobile-navigation"
+              aria-haspopup="dialog"
+              aria-controls="mobile-menu-dialog"
               onClick={() => {
                 if (phaseRef.current === 'open' || phaseRef.current === 'opening') closeMenu({ restoreFocus: true });
                 else openMenu();
@@ -437,7 +455,7 @@ export function Header() {
           </div>
         )}
       </header>
-    </>
+    </div>
   );
 }
 
