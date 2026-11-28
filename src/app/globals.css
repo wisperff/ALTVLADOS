@@ -188,6 +188,22 @@ html.theme-transitioning .site-header { transform: translate3d(0, 0, 0) !importa
 .venue-feature-title { margin-top: 28px; font-size: 18px; line-height: 1.35; font-weight: 700; letter-spacing: -.025em; }
 .venue-feature-copy { margin-top: 12px; font-size: 14px; line-height: 1.7; }
 .gallery-card { border-radius: var(--radius-card); box-shadow: inset 0 1px 0 var(--glass-highlight); }
+.venue-slider { min-width: 0; }
+.venue-slider-track { position: relative; display: flex; gap: 16px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-behavior: auto; scrollbar-width: thin; scrollbar-color: var(--accent-edge) transparent; list-style: none; padding: 0 0 12px; margin: 0; }
+.venue-slider-track:focus-visible { outline-offset: -3px; }
+.venue-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.venue-slider .gallery-card { height: auto; aspect-ratio: auto; }
+.venue-slide-image { position: relative; aspect-ratio: 3 / 2; max-height: min(70svh, 640px); background: #111114; }
+.venue-slide-caption { padding: 16px 20px; color: var(--text-primary); font-family: var(--font-tech), monospace; font-size: 14px; line-height: 1.5; letter-spacing: .08em; text-transform: uppercase; }
+.venue-slider-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
+.venue-slider-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 88px; padding: 10px 16px; border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--control-bg); color: var(--text-primary); font-size: 14px; line-height: 1.5; cursor: pointer; }
+.venue-slider-button:hover:not(:disabled) { border-color: var(--accent-ink); background: var(--tonal-surface); }
+.venue-slider-button:disabled { opacity: .4; cursor: default; }
+.venue-slider-count { color: var(--text-detail); font-family: var(--font-tech), monospace; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 639px) {
+  .venue-slide-image { aspect-ratio: 4 / 3; }
+  .venue-slide-caption { padding: 14px 16px; }
+}
 .venue-gallery-note { margin-top: 16px; }
 .contacts-surface { padding: var(--panel-padding); }
 .contacts-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 32px; }

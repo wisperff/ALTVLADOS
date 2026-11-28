@@ -55,7 +55,7 @@ body::after {
   background-image: linear-gradient(115deg, var(--telegram-surface), transparent 55%, var(--contrast-tint));
 }
 .venue-feature:nth-child(even) svg, .contact-chip svg { color: var(--contrast-ink); }
-.venue-gallery > .reveal:last-child .gallery-card { border-bottom-color: var(--contrast-border); }
+.venue-gallery .venue-slide:last-child .gallery-card { border-bottom-color: var(--contrast-border); }
 .gallery-card figcaption { font-family: var(--font-tech), monospace; }
 .show-visual {
   background: linear-gradient(145deg, var(--poster-start), var(--poster-center) 60%, var(--poster-end));
