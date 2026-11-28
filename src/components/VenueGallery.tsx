@@ -146,12 +146,11 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
     <div className="venue-gallery venue-slider mt-6" role="region" aria-roledescription="слайдер" aria-label="Галерея пространства">
       <ol ref={trackRef} id={trackId} className="venue-slider-track" tabIndex={0} aria-label="Кадры пространства" onKeyDown={onKeyDown}>
         {photos.map((photo, index) => (
-          <li key={photo.src} className="venue-slide" aria-label={`Кадр ${index + 1} из ${photos.length}`}>
+          <li key={photo.src} className="venue-slide" aria-label={`${photo.label} — кадр ${index + 1} из ${photos.length}`}>
             <figure className="gallery-card overflow-hidden border border-edge-subtle bg-panel">
               <div className="venue-slide-image">
                 <Image src={assetPath(photo.src)} alt={photo.alt} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 48px)" className="object-cover" />
               </div>
-              <figcaption className="venue-slide-caption">{photo.label}</figcaption>
             </figure>
           </li>
         ))}
