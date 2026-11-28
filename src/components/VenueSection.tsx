@@ -1,9 +1,8 @@
-import Image from 'next/image';
 import { site } from '@/data/site';
-import { assetPath } from '@/lib/assetPath';
 import { Icon } from './Icon';
 import { Reveal } from './Reveal';
 import { SectionEyebrow } from './SectionEyebrow';
+import { VenueGallery } from './VenueGallery';
 
 export function VenueSection() {
   const venue = site.venue;
@@ -36,16 +35,7 @@ export function VenueSection() {
         ))}
       </div>
 
-      <div className="venue-gallery mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {venue.gallery.map((photo, index) => (
-          <Reveal key={photo.src} delay={index * 60} className={index === 0 ? 'sm:col-span-2' : ''}>
-            <figure className="gallery-card group relative h-64 overflow-hidden border border-edge-subtle bg-panel sm:h-72 lg:h-80">
-              <Image src={assetPath(photo.src)} alt={photo.alt} fill sizes={index === 0 ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw'} className="object-cover transition-transform duration-700 group-hover:scale-105" />
-              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-5 pt-14 font-mono text-xs uppercase tracking-wider text-on-art-copy">{photo.label}</figcaption>
-            </figure>
-          </Reveal>
-        ))}
-      </div>
+      <VenueGallery photos={venue.gallery} />
       <p className="venue-gallery-note text-xs leading-relaxed text-detail">{venue.galleryNote}</p>
     </section>
   );
