@@ -3,8 +3,9 @@
 import Image from 'next/image';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { assetPath } from '@/lib/assetPath';
+import { VenueLightbox } from './VenueLightbox';
 
-type VenuePhoto = {
+export type VenuePhoto = {
   src: string;
   alt: string;
   label: string;
@@ -36,7 +37,11 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
   const selectedRef = useRef(0);
   const programmaticRef = useRef(false);
   const settledRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pointerRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const draggedRef = useRef(false);
   const [navigation, setNavigation] = useState({ index: 0, last: Math.max(0, photos.length - 1) });
+  const [position, setPosition] = useState({ first: 0, last: 0, progress: 0 });
+  const [lightbox, setLightbox] = useState<{ index: number; opener: HTMLButtonElement } | null>(null);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -44,6 +49,22 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
 
     let width = track.clientWidth;
     let frame = 0;
+    const syncVisiblePosition = () => {
+      const end = Math.max(0, track.scrollWidth - track.clientWidth);
+      const left = Math.max(0, Math.min(end, track.scrollLeft));
+      const right = left + track.clientWidth;
+      const slides = Array.from(track.children) as HTMLElement[];
+      const gap = Number.parseFloat(window.getComputedStyle(track).columnGap) || 16;
+      const visible = slides.flatMap((slide, index) => {
+        const distance = (slides[index + 1]?.offsetLeft ?? slide.offsetLeft) - slide.offsetLeft || slide.offsetLeft - (slides[index - 1]?.offsetLeft ?? slide.offsetLeft);
+        const slideWidth = slide.offsetWidth || Math.max(0, distance - gap) || track.clientWidth;
+        return slide.offsetLeft + slideWidth > left + 1 && slide.offsetLeft < right - 1 ? [index] : [];
+      });
+      const first = visible[0] ?? 0;
+      const last = visible[visible.length - 1] ?? first;
+      const progress = end > 0 ? Math.round(left / end * 1000) / 1000 : 0;
+      setPosition(previous => previous.first === first && previous.last === last && previous.progress === progress ? previous : { first, last, progress });
+    };
     const updatePosition = (index: number, stops: number[]) => {
       selectedRef.current = index;
       const last = stops.length - 1;
@@ -57,11 +78,13 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
       clearTimeout(settledRef.current);
       programmaticRef.current = false;
       syncPosition();
+      syncVisiblePosition();
     };
     const queueNativePosition = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
+        syncVisiblePosition();
         if (!programmaticRef.current) syncPosition();
       });
     };
@@ -72,7 +95,7 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
     // Reconcile a planned destination after smooth scrolling settles. Native
     // gestures track the actual position once per animation frame.
     const onScroll = () => {
-      if (!programmaticRef.current) queueNativePosition();
+      queueNativePosition();
       clearTimeout(settledRef.current);
       settledRef.current = setTimeout(syncSelection, 160);
     };
@@ -85,6 +108,7 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
       programmaticRef.current = false;
       updatePosition(index, stops);
       track.scrollTo({ left: stops[index], behavior: 'instant' });
+      queueNativePosition();
     };
 
     track.addEventListener('scroll', onScroll, { passive: true });
@@ -142,15 +166,61 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
 
   if (!photos.length) return null;
 
+  const first = Math.min(position.first, photos.length - 1) + 1;
+  const last = Math.min(position.last, photos.length - 1) + 1;
+  const range = first === last ? String(first).padStart(2, '0') : `${String(first).padStart(2, '0')}–${String(last).padStart(2, '0')}`;
+
   return (
     <div className="venue-gallery venue-slider mt-6" role="region" aria-roledescription="слайдер" aria-label="Галерея пространства">
-      <ol ref={trackRef} id={trackId} className="venue-slider-track" tabIndex={0} aria-label="Кадры пространства" onKeyDown={onKeyDown}>
+      <ol
+        ref={trackRef}
+        id={trackId}
+        className="venue-slider-track"
+        tabIndex={0}
+        aria-label="Кадры пространства"
+        onKeyDown={onKeyDown}
+        onPointerDownCapture={(event) => {
+          if (event.button !== 0 || event.isPrimary === false) {
+            draggedRef.current = true;
+            return;
+          }
+          draggedRef.current = false;
+          pointerRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        }}
+        onPointerMoveCapture={(event) => {
+          const pointer = pointerRef.current;
+          if (pointer?.id === event.pointerId && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 8) draggedRef.current = true;
+        }}
+        onPointerUpCapture={(event) => {
+          const pointer = pointerRef.current;
+          if (pointer?.id === event.pointerId) {
+            if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 8) draggedRef.current = true;
+            pointerRef.current = null;
+          }
+        }}
+        onPointerCancelCapture={() => { pointerRef.current = null; draggedRef.current = true; }}
+      >
         {photos.map((photo, index) => (
           <li key={photo.src} className="venue-slide" aria-label={`${photo.label} — кадр ${index + 1} из ${photos.length}`}>
             <figure className="gallery-card overflow-hidden border border-edge-subtle bg-panel">
-              <div className="venue-slide-image">
-                <Image src={assetPath(photo.src)} alt={photo.alt} fill loading="lazy" decoding="async" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 48px)" className="object-cover" />
-              </div>
+              <button
+                type="button"
+                className="venue-photo-button"
+                aria-label={`${photo.label} — открыть фото ${index + 1} из ${photos.length}`}
+                onClick={(event) => {
+                  if (draggedRef.current && event.detail !== 0) { event.preventDefault(); return; }
+                  setLightbox({ index, opener: event.currentTarget });
+                }}
+              >
+                <span className="venue-slide-image">
+                  <Image src={assetPath(photo.src)} alt={photo.alt} fill loading="lazy" decoding="async" draggable={false} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 48px)" className="object-cover" />
+                </span>
+                <span className="venue-photo-caption" aria-hidden="true">
+                  <span className="venue-photo-number">{String(index + 1).padStart(2, '0')} /</span>
+                  <span className="venue-photo-label">{photo.label}</span>
+                  <span className="venue-photo-zoom"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5M10.5 7.5v6m-3-3h6" /></svg></span>
+                </span>
+              </button>
             </figure>
           </li>
         ))}
@@ -158,9 +228,14 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
       {photos.length > 1 && (
         <div className="venue-slider-controls">
           <button type="button" className="venue-slider-button" aria-controls={trackId} aria-label="Назад — предыдущий кадр" disabled={navigation.index === 0} onClick={() => step(-1)}>Назад</button>
+          <div className="venue-slider-position">
+            <span className="venue-slider-counter" role="status" aria-live="polite" aria-atomic="true" aria-label={first === last ? `Показан кадр ${first} из ${photos.length}` : `Показаны кадры ${first}–${last} из ${photos.length}`}>{first === last ? 'КАДР' : 'КАДРЫ'} {range} / {String(photos.length).padStart(2, '0')}</span>
+            <span className="venue-slider-progress" aria-hidden="true"><span style={{ transform: `scaleX(${position.progress})` }} /></span>
+          </div>
           <button type="button" className="venue-slider-button" aria-controls={trackId} aria-label="Дальше — следующий кадр" disabled={navigation.index === navigation.last} onClick={() => step(1)}>Дальше</button>
         </div>
       )}
+      {lightbox && <VenueLightbox photos={photos} initialIndex={lightbox.index} opener={lightbox.opener} onClose={() => setLightbox(null)} />}
     </div>
   );
 }

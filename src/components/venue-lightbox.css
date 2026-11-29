@@ -1,0 +1,58 @@
+.venue-lightbox {
+  position: fixed;
+  z-index: 50;
+  inset: calc(var(--venue-lightbox-top, 0px) + env(safe-area-inset-top, 0px) + 12px) 16px auto;
+  width: min(1120px, calc(100% - 32px));
+  height: min(90dvh, calc(var(--venue-lightbox-height, 100dvh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px));
+  max-width: none;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-panel);
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  box-shadow: 6px 6px 0 var(--border-frame);
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition: opacity 220ms ease-out, transform 220ms cubic-bezier(.22, 1, .36, 1);
+  overscroll-behavior: contain;
+}
+.venue-lightbox[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.venue-lightbox[data-state="open"] { opacity: 1; transform: translate3d(0, 0, 0); }
+.venue-lightbox[data-state="closing"] { opacity: 0; transform: translate3d(0, 12px, 0); transition-duration: 180ms; }
+.venue-lightbox::backdrop { background: var(--dialog-backdrop); opacity: 0; transition: opacity 220ms ease-out; }
+.venue-lightbox[data-state="open"]::backdrop { opacity: 1; }
+.venue-lightbox[data-state="closing"]::backdrop { opacity: 0; transition-duration: 180ms; }
+.venue-lightbox-header { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
+.venue-lightbox-title { order: 0; flex: 1; min-width: 0; margin: 0; font-family: var(--font-tech), monospace; font-size: 13px; font-weight: 600; line-height: 1.5; letter-spacing: .04em; overflow-wrap: anywhere; }
+.venue-lightbox-counter { order: 1; flex-shrink: 0; color: var(--text-secondary); font-family: var(--font-tech), monospace; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.venue-lightbox-control { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; padding: 0; border: 1px solid var(--border-soft); border-radius: var(--radius-pill); color: var(--text-primary); background: var(--control-bg); cursor: pointer; }
+.venue-lightbox-close { order: 2; }
+.venue-lightbox-control svg { display: block; width: 22px; height: 22px; }
+.venue-lightbox-control:hover:not(:disabled) { color: var(--text-primary); background: var(--control-hover-layer); border-color: var(--border-hover); }
+.venue-lightbox-control:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.venue-lightbox-control:disabled { opacity: .4; cursor: default; }
+.venue-lightbox-media { position: relative; min-width: 0; min-height: 0; max-height: 85dvh; overflow: hidden; background: var(--page-bg); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+.venue-lightbox-image { object-fit: contain; }
+.venue-lightbox-footer { display: flex; align-items: center; gap: 20px; min-width: 0; padding: 14px 16px; border-top: 1px solid var(--border-subtle); }
+.venue-lightbox-description { flex: 1; min-width: 0; margin: 0; max-height: 6em; overflow-y: auto; color: var(--text-secondary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.venue-lightbox-navigation { display: flex; flex-shrink: 0; gap: 8px; }
+@media (min-width: 768px) {
+  .venue-lightbox { inset-block-start: calc(var(--venue-lightbox-top, 0px) + env(safe-area-inset-top, 0px) + 24px); height: min(90dvh, calc(var(--venue-lightbox-height, 100dvh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 48px)); }
+  .venue-lightbox::backdrop { backdrop-filter: blur(4px); }
+  .venue-lightbox-header, .venue-lightbox-footer { padding-inline: 24px; }
+}
+@media (max-width: 479px) {
+  .venue-lightbox { inset-inline: 10px; width: calc(100% - 20px); }
+  .venue-lightbox-header { padding: 10px 12px; gap: 8px; }
+  .venue-lightbox-title { font-size: 11px; }
+  .venue-lightbox-counter { font-size: 11px; }
+  .venue-lightbox-footer { flex-wrap: wrap; gap: 10px; padding: 12px; }
+  .venue-lightbox-description { flex-basis: calc(100% - 104px); font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .venue-lightbox, .venue-lightbox::backdrop { transition-duration: 1ms; transform: none; }
+  .venue-lightbox[data-state="closing"] { transform: none; transition-duration: 1ms; }
+}

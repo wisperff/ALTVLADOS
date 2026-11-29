@@ -1,7 +1,15 @@
 /* Static decoration is the default, including before hydration. */
 .ambient-stage { isolation: isolate; }
 .ambient-stage .art-label { z-index: 10; }
-.stage-decoration { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.hero-channel-mark { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; border-left: 2px solid var(--accent); padding-left: 10px; color: var(--text-detail); font-family: var(--font-tech), monospace; font-size: 10px; font-weight: 600; line-height: 1.4; letter-spacing: .12em; }
+.hero-channel-mark span { color: var(--accent-ink); }
+.hero-photo-layer { position: absolute; inset: -10px; z-index: 0; pointer-events: none; }
+.hero-stage-photo { object-fit: cover; object-position: 50% 45%; filter: grayscale(1) contrast(1.16) brightness(1.28); opacity: .88; }
+.hero-photo-layer::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(9 9 11 / 10%), transparent 55%, rgb(9 9 11 / 62%)); }
+.hero-symbol-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+/* Keep the mark opaque; only its original full-frame wall wash reveals the real stage. */
+.hero-symbol-layer > .hero-artwork > path:first-of-type { opacity: .14; }
+.stage-decoration { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .stage-light {
   position: absolute; left: -12%; top: -15%; width: 62%; height: 130%;
   background: linear-gradient(90deg, transparent, var(--stage-white-glow) 48%, var(--stage-red-glow) 50%, transparent 54%);
@@ -22,6 +30,10 @@
 .button-primary svg { transition: transform .22s ease; }
 
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ambient-stage[data-parallax='on'] .hero-photo-layer,
+  .ambient-stage[data-parallax='on'] .hero-symbol-layer { transition: transform 180ms cubic-bezier(.22, 1, .36, 1); }
+  .ambient-stage[data-parallax='on']:hover .hero-photo-layer,
+  .ambient-stage[data-parallax='on']:hover .hero-symbol-layer { will-change: transform; }
   .ambient-stage[data-ambient='running'] .stage-light { animation: stage-drift 12s ease-in-out infinite alternate; }
   .ambient-stage[data-ambient='running'] .stage-signal i { animation: stage-sound 1.3s ease-in-out infinite alternate; }
   .ambient-stage[data-ambient='running'] .stage-signal i:nth-child(2) { animation-delay: -.7s; }
@@ -49,6 +61,7 @@
   .stage-signal { left: 20px; bottom: 60px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .hero-photo-layer, .hero-symbol-layer { transform: none !important; transition: none; will-change: auto; }
   .stage-light, .stage-signal i { animation: none; }
   .button-primary svg { transition: none; }
 }

@@ -10,17 +10,26 @@ export function ContactsSection() {
   return (
     <section id="contacts" className="section-shell section-space" aria-labelledby="contacts-title">
       <Reveal className="contacts-surface glass-surface">
+        <svg className="contacts-stencil" width="180" height="180" viewBox="0 0 180 180" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true" focusable="false">
+          <path d="M16 156 94 20l70 136H16Z" />
+          <path d="m38 156 63-111m-43 111 51-90m-29 90 37-66M25 146h130" />
+          <path d="M24 24h18m-18 0v18m132 96v18h-18" />
+        </svg>
         <SectionEyebrow label={contacts.eyebrow} />
         <div className="contacts-layout">
           <div className="contacts-copy min-w-0">
             <h2 id="contacts-title" className="section-title">{contacts.title}</h2>
             <p className="!mt-6 max-w-xl text-base leading-relaxed text-secondary">{telegram.description}</p>
+            <p className="contacts-stamp" aria-hidden="true">ALTFACTORY // СВЯЗЬ</p>
           </div>
 
           <div className="telegram-surface">
-            <div className="flex items-start justify-between gap-5">
-              <svg viewBox="0 0 32 32" fill="none" className="h-9 w-9 text-accent-ink" aria-hidden="true">
+            <div className="telegram-topline flex items-start justify-between gap-5">
+              <svg viewBox="0 0 32 32" fill="none" className="telegram-mark h-9 w-9 text-accent-ink" aria-hidden="true" focusable="false">
                 <path d="m4 15 23-9-5 21-8-7-5 3 1-7 13-7-13 10-6-4Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <svg className="telegram-edge" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true" focusable="false">
+                <path d="M4 27 27 4m-15 23 15-15m-7 15 7-7M3 3h8M3 3v8" />
               </svg>
             </div>
             <h3 className="telegram-heading !mt-6 min-w-0 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{telegram.title}</h3>

@@ -45,6 +45,7 @@
   padding: 16px 12px;
   overflow: hidden;
   border-block: 1px solid var(--border-subtle);
+  scroll-margin-block: 110px calc(var(--cookie-reserve, 0px) + 20px);
 }
 .footer-rug-art {
   position: relative;
@@ -62,7 +63,7 @@
   filter: drop-shadow(3px 3px 0 var(--elevation-shadow));
 }
 .rug-console { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
-.rug-hint { color: var(--text-copy); font-family: var(--font-tech), monospace; font-size: 11px; line-height: 1.5; text-transform: uppercase; letter-spacing: .06em; }
+.rug-hint { border-left: 3px solid var(--accent); padding-left: 10px; color: var(--text-primary); font-family: var(--font-tech), monospace; font-size: 11px; line-height: 1.5; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .rug-audio-controls { display: flex; align-items: center; gap: 12px; max-width: 100%; margin-left: auto; }
 .rug-sound-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 10px 12px; border: 2px solid #65656e; border-radius: 3px; background: #222227; box-shadow: 3px 3px 0 #050506; color: #f4f4f5; font-family: var(--font-tech), monospace; font-size: 11px; line-height: 1.4; font-weight: 700; text-align: center; }
 .rug-sound-toggle:hover { border-color: #d4d4d8; }
@@ -80,8 +81,18 @@
 .rug-surface:focus-visible .rug-key-marker { opacity: 1; }
 .rug-audio-status { margin-top: 10px; color: #f4f4f5; font-size: 12px; line-height: 1.5; }
 .rug-audio-status:empty { display: none; }
-.rug-overdrive-sticker { position: absolute; z-index: 3; right: 20px; bottom: 16px; max-width: calc(100% - 40px); padding: 7px 10px; border: 1px solid #fff; background: #dc2626; box-shadow: 3px 3px 0 #050506; color: #fff; font-family: var(--font-tech), monospace; font-weight: 800; font-size: 12px; line-height: 1.4; transform: rotate(-3deg); pointer-events: none; }
+.rug-overdrive-sticker { position: absolute; z-index: 3; right: 20px; bottom: 16px; max-width: calc(100% - 40px); padding: 7px 10px; overflow-wrap: anywhere; border: 1px solid #fff; background: #dc2626; box-shadow: 3px 3px 0 #050506; color: #fff; font-family: var(--font-tech), monospace; font-weight: 800; font-size: 12px; line-height: 1.4; transform: rotate(-3deg); pointer-events: none; }
 .rug-overdrive-sticker:empty { visibility: hidden; }
+@media (max-width: 639px) {
+  .rug-console { gap: 10px 12px; }
+  .rug-hint { flex: 1 0 100%; font-size: 12px; }
+  .rug-audio-controls { margin-left: 0; }
+  .rug-surface, .rug-sound-toggle { scroll-margin-bottom: calc(var(--cookie-reserve, 0px) + 20px); }
+}
+@media (max-width: 380px) {
+  .rug-overdrive-sticker { right: 12px; bottom: 12px; max-width: calc(100% - 24px); transform: none; }
+}
+
 .footer-rug-zone[data-overdrive='true'] { border-color: #ef4444; background: #210b11; }
 @media (prefers-reduced-motion: reduce) {
   .rug-overdrive-sticker { transform: none; }
