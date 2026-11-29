@@ -1,136 +1,4 @@
-/* Static texture, variable fonts and transform-only motion over Material geometry. */
-body {
-  background: linear-gradient(160deg, var(--page-bg), var(--page-end));
-}
-body::before {
-  background: radial-gradient(ellipse 75% 62% at 2% 15%, var(--ambient-smoke), transparent 72%),
-    radial-gradient(ellipse 65% 65% at 100% 43%, var(--ambient-burgundy), transparent 74%),
-    radial-gradient(ellipse 90% 65% at 45% 100%, var(--ambient-graphite), transparent 78%);
-}
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: .045;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath fill='%23a1a1aa' d='M2 3h1v1H2zM16 9h2v1h-2zM38 2h1v2h-1zM61 7h1v1h-1zM75 19h2v1h-2zM6 29h1v2H6zM24 24h1v1h-1zM43 18h2v1h-2zM58 34h1v1h-1zM33 42h1v2h-1zM13 51h2v1h-2zM69 48h1v1h-1zM50 56h1v2h-1zM4 68h1v1H4zM22 72h2v1h-2zM39 65h1v1h-1zM63 75h2v1h-2zM76 62h1v2h-1z'/%3E%3C/svg%3E"),
-    repeating-linear-gradient(0deg, var(--grain-ink) 0 1px, transparent 1px 4px);
-  background-size: 80px 80px, 100% 4px;
-}
-.eyebrow, .pill-tag, .contact-chip, .show-date, .show-price,
-.brand-wordmark small, .hero-meta, .hero-alias, .hero-city,
-.art-label, .status-label {
-  font-family: var(--font-tech), monospace;
-}
-.brand-wordmark {
-  font-family: var(--font-display), sans-serif;
-  font-size: 16px;
-  font-weight: 900;
-  letter-spacing: -.07em;
-  text-transform: uppercase;
-}
-.brand-wordmark small { font-size: 8px; letter-spacing: .2em; }
-.desktop-nav a { font-family: var(--font-tech), monospace; }
-.desktop-nav a:hover, .mobile-nav a:hover { color: var(--contrast-ink); }
-.hero-meta .eyebrow {
-  border-color: var(--accent-edge-soft);
-  background: var(--telegram-surface);
-  letter-spacing: .025em;
-}
-.hero-alias span { color: var(--contrast-ink); transform: rotate(-12deg); }
-.hero-title {
-  text-shadow: 3px 3px 0 var(--contrast-tint);
-}
-.hero-period { color: var(--contrast-ink); }
-.hero-art {
-  border-color: var(--accent-edge-soft);
-  background: #111114;
-  box-shadow: 0 20px 48px var(--elevation-shadow), 3px 3px 0 var(--contrast-tint);
-}
-.hero-city { border-color: var(--contrast-border); }
-.section-heading .section-title .accent { color: var(--contrast-ink); }
-.mobile-nav a:nth-child(2) svg { color: var(--contrast-ink); }
-.venue-intro {
-  background-image: linear-gradient(115deg, var(--telegram-surface), transparent 55%, var(--contrast-tint));
-}
-.venue-feature:nth-child(even) svg, .contact-chip svg { color: var(--contrast-ink); }
-.venue-gallery .venue-slide:last-child .gallery-card { border-bottom-color: var(--contrast-border); }
-.show-visual {
-  background: linear-gradient(145deg, var(--poster-start), var(--poster-center) 60%, var(--poster-end));
-  background-image: repeating-linear-gradient(90deg, transparent 0 47px, var(--grid-ink) 47px 48px),
-    linear-gradient(145deg, var(--poster-start), var(--poster-center) 60%, var(--poster-end));
-}
-.show-orbit { border-color: var(--accent-edge-soft); }
-.orbit-two { border-color: var(--contrast-border); transform: rotate(-18deg); }
-.wave-mark i:nth-child(4n) { background: var(--contrast-accent); }
-.punk-tag { color: var(--contrast-ink); border-color: var(--contrast-border); background: var(--contrast-tint); transform: rotate(3deg); }
-.punk-sticker {
-  color: var(--on-contrast);
-  background: var(--contrast-accent);
-  border-color: var(--contrast-accent);
-  font-weight: 800;
-  transform: rotate(-2deg);
-  box-shadow: 3px 3px 0 var(--elevation-shadow);
-}
-.punk-sticker .status-dot { background: currentColor; opacity: .7; }
-.telegram-surface {
-  border-color: var(--telegram-border);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 0 50px -15px var(--telegram-glow);
-}
-.button { transition: transform .16s ease, opacity .16s ease; }
-.button:active { transform: scale(.97); }
-.button-primary:disabled:hover { transform: none; }
-.tonal-card::before { box-shadow: inset 0 0 0 1px var(--accent-edge); }
-.cookie-notice { backdrop-filter: none; -webkit-backdrop-filter: none; }
-.site-footer a > .font-semibold { font-weight: 800; }
-.site-footer nav a:hover { color: var(--contrast-ink); }
-.ticker {
-  border-block-color: var(--accent-edge);
-  background: var(--ticker-bg);
-  color: var(--on-accent);
-}
-.ticker-motion { display: flex; width: max-content; will-change: transform; animation: marquee 24s linear infinite; }
-.ticker[data-ticker-paused='true'] .ticker-motion { animation-play-state: paused; will-change: auto; }
-.ticker-track { display: flex; flex-shrink: 0; align-items: center; justify-content: space-around; min-width: 100vw; gap: 30px; padding: 16px 15px; }
-.ticker-track > span {
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  font-family: var(--font-tech), monospace;
-  font-size: clamp(16px, 1.9vw, 24px);
-  font-weight: 800;
-  letter-spacing: -.05em;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.ticker-star { display: block; flex-shrink: 0; width: 20px; height: 20px; color: var(--on-accent); }
-@keyframes marquee {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(-50%, 0, 0); }
-}
-@media (max-width: 1100px) {
-  .brand-wordmark { font-size: 14px; }
-  .desktop-nav a { padding-inline: 12px; font-size: 10px; }
-}
-@media (max-width: 767px) {
-  .brand-wordmark { font-size: 14px; }
-  .hero-meta .eyebrow { padding: 8px 10px; font-size: 9px; }
-  .ticker-track { gap: 20px; padding: 13px 10px; }
-  .ticker-track > span { gap: 20px; font-size: 17px; }
-}
-@media (max-width: 380px) {
-  .brand { gap: 6px; }
-  .brand-wordmark { font-size: 11px; }
-  .brand-wordmark small { font-size: 7px; letter-spacing: .12em; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ticker-motion { animation-duration: 72s; }
-  .button { transition: opacity 120ms linear; }
-  .button-primary:hover, .button:active, .punk-tag, .punk-sticker,
-  .hero-alias span { transform: none; }
-}
-
+/* Deliberate exceptions: original woven art and the permanent dark footer. */
 /* Open more of the original woven border on paper surfaces; dark stays intact. */
 :root[data-theme='light'] .ticket-dialog { --ticket-carpet-frame: 28px; }
 :root[data-theme='light'] .ticket-content { gap: 12px; }
@@ -156,6 +24,10 @@ body::after {
   --brand-footer-detail: #a1a1aa;
   --contrast-ink: #d4d4d8;
   --accent: #dc2626;
+  --border-line: #2b2b30;
+  --border-frame: #34343b;
+  --border-control: #5e5e65;
+  --control-shadow: 3px 3px 0 var(--border-line);
   --glass-border: rgb(255 255 255 / 12%);
   --border-subtle: rgb(255 255 255 / 10%);
   --border-soft: rgb(255 255 255 / 15%);
@@ -188,7 +60,7 @@ body::after {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 8px 12px var(--elevation-shadow));
+  filter: drop-shadow(3px 3px 0 var(--elevation-shadow));
 }
 .footer-information {
   position: relative;

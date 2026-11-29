@@ -29,6 +29,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ru" suppressHydrationWarning className={`${bodyFont.variable} ${displayFont.variable} ${technicalFont.variable}`}>
+      {/* Trusted static source only. Postbuild CSP hashes the emitted bootstrap and every Next inline script. */}
       <head><script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>
       <body>{children}</body>
     </html>

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { site, type Show } from "@/data/site";
 import { REDUCED_EXIT_MS, TICKET_EXIT_MS } from "@/lib/motion";
 import { lockBodyScroll } from "@/lib/scrollLock";
+import { secureLegalUrl, secureTicketUrl } from "@/lib/ticketSecurity";
 import { CarpetPattern } from "./CarpetPattern";
 
 type Props = {
@@ -28,16 +29,6 @@ function outsideDialog(dialog: HTMLDialogElement, x: number, y: number) {
   return x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom;
 }
 
-function secureUrl(value?: string) {
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function TicketEmbed({ embedUrl, title, loadingLabel }: {
   embedUrl: string;
   title: string;
@@ -54,6 +45,7 @@ function TicketEmbed({ embedUrl, title, loadingLabel }: {
         loading="lazy"
         referrerPolicy="strict-origin-when-cross-origin"
         allow="payment"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
         onLoad={() => setLoading(false)}
         className="h-[55dvh] min-h-80 w-full border-0 bg-operator"
       />
@@ -65,9 +57,9 @@ export default function TicketWidgetModal({ show, isOpen, revision, onClose, onE
   const dialogRef = useRef<HTMLDialogElement>(null);
   const backdropGesture = useRef<BackdropGesture | null>(null);
   const copy = site.tickets;
-  const embedUrl = secureUrl(show?.embedUrl || copy.embedUrl);
-  const scriptUrl = secureUrl(copy.scriptUrl);
-  const offerUrl = secureUrl(copy.offerUrl);
+  const embedUrl = secureTicketUrl(copy.provider, "frame", show?.embedUrl || copy.embedUrl);
+  const scriptUrl = secureTicketUrl(copy.provider, "script", copy.scriptUrl);
+  const offerUrl = secureLegalUrl(copy.offerUrl);
   const demo = copy.provider === "demo" || (site.showsSection.mode === 'demo' && !!show);
 
   useLayoutEffect(() => {

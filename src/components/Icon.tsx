@@ -6,7 +6,6 @@ export type IconName =
   | 'arrowDown'
   | 'close'
   | 'menu'
-  | 'pin'
   | 'sound'
   | 'spark'
   | 'people'
@@ -21,7 +20,6 @@ const paths: Record<IconName, string> = {
   arrowDown: 'M12 4v16m-7-7 7 7 7-7',
   close: 'm6 6 12 12M6 18 18 6',
   menu: 'M4 7h16M4 17h16',
-  pin: 'M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
   sound: 'M3 9v6h4l5 4V5L7 9H3Zm13-2a7 7 0 0 1 0 10m3-13a11 11 0 0 1 0 16',
   spark: 'm12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z',
   people: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',

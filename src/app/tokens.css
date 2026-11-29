@@ -1,4 +1,4 @@
-/* Shared geometry and semantic factory palette. The early theme script resolves auto. */
+/* Shared zine geometry and semantic factory palette. The early theme script resolves auto. */
 :root {
   color-scheme: dark;
   --content-max: 84rem;
@@ -6,9 +6,9 @@
   --section-space: 7rem;
   --panel-padding: clamp(1.25rem, 4vw, 3rem);
   --card-padding: clamp(1.25rem, 2.4vw, 1.75rem);
-  --radius-panel: 28px;
-  --radius-card: 16px;
-  --radius-pill: 999px;
+  --radius-panel: 6px;
+  --radius-card: 4px;
+  --radius-pill: 3px;
   --control-size: 44px;
   --button-height: 52px;
   --icon-size: 20px;
@@ -68,19 +68,15 @@
   --contrast-tint: rgb(255 255 255 / 4%);
   --on-contrast: #09090b;
   --dialog-backdrop: rgb(0 0 0 / 80%);
-  --glass-surface: rgb(20 20 23 / 80%);
-  --glass-fallback: #141417;
-  --glass-mobile: #141417;
   --glass-border: rgb(255 255 255 / 12%);
-  --glass-highlight: rgb(255 255 255 / 6%);
-  --panel-shadow: 0 18px 48px rgb(0 0 0 / 24%);
+  --panel-shadow: 4px 4px 0 var(--border-frame);
+  --control-shadow: 3px 3px 0 var(--border-line);
   --tonal-surface: #1c1c21;
   --tonal-hover-layer: rgb(255 255 255 / 3%);
   --control-bg: #222227;
   --control-hover-layer: #2c2c33;
   --telegram-surface: rgb(127 29 29 / 18%);
   --telegram-border: rgb(220 38 38 / 45%);
-  --telegram-glow: rgb(127 29 29 / 30%);
   --dialog-surface: #120d0e;
   --ticket-carpet-frame: 20px;
   --ticket-panel: rgb(13 11 12 / 72%);
@@ -99,11 +95,6 @@
   --grain-ink: #fff;
   --grid-ink: rgb(212 212 216 / 7%);
   --elevation-shadow: rgb(0 0 0 / 24%);
-  --cta-glow: rgb(220 38 38 / 35%);
-  --cta-glow-hover: rgb(220 38 38 / 45%);
-  --poster-start: #242427;
-  --poster-center: #09090b;
-  --poster-end: #2b1114;
   /* Artwork and operator content retain their independent dark or white canvas. */
   --on-art-primary: #f4f4f5;
   --on-art-copy: #d4d4d8;
@@ -163,19 +154,14 @@
   --contrast-border: rgb(17 17 20 / 25%);
   --contrast-tint: rgb(17 17 20 / 4%);
   --on-contrast: #faf9f6;
-  --glass-surface: rgb(250 249 246 / 85%);
-  --glass-fallback: #faf9f6;
-  --glass-mobile: #faf9f6;
   --glass-border: rgb(17 17 20 / 12%);
-  --glass-highlight: rgb(255 255 255 / 85%);
-  --panel-shadow: 0 4px 24px rgb(17 17 20 / 6%);
+  --panel-shadow: 4px 4px 0 var(--border-frame);
   --tonal-surface: #fff;
   --tonal-hover-layer: rgb(17 17 20 / 3%);
   --control-bg: #e6e3dd;
   --control-hover-layer: #dbd7d0;
   --telegram-surface: rgb(185 28 28 / 5%);
   --telegram-border: rgb(185 28 28 / 32%);
-  --telegram-glow: rgb(185 28 28 / 12%);
   --ticket-panel: rgb(250 247 242 / 82%);
   --ticket-panel-border: rgb(0 0 0 / 15%);
   --ticket-copy: #3f3f46;
@@ -189,9 +175,4 @@
   --grain-ink: #171719;
   --grid-ink: rgb(17 17 20 / 7%);
   --elevation-shadow: rgb(17 17 20 / 8%);
-  --cta-glow: rgb(185 28 28 / 20%);
-  --cta-glow-hover: rgb(185 28 28 / 28%);
-  --poster-start: #e5e1da;
-  --poster-center: #faf9f6;
-  --poster-end: #e7d6d2;
 }
