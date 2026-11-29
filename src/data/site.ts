@@ -1,3 +1,13 @@
+import type { IconName } from '@/components/Icon';
+
+export type VenueFeature = {
+  title: string;
+  description: string;
+  icon: IconName;
+  image: string;
+  objectPosition?: string;
+};
+
 export type Show = {
   id: string;
   day: string;
@@ -158,23 +168,31 @@ export const site = {
                 title: 'Живой звук',
                 description: 'Сцена, инструменты и музыка вживую.',
                 icon: 'sound',
+                image: '/images/venue/effects-rack.webp',
+                objectPosition: '55% 45%',
             },
             {
                 title: 'Свет и атмосфера',
                 description: 'Красные панели, картины и свет в зале.',
                 icon: 'spark',
+                image: '/images/venue/vinyl-ceiling.webp',
+                objectPosition: '55% 35%',
             },
             {
                 title: 'Место для встреч',
                 description: 'Зона отдыха, чтобы поговорить до и после концерта.',
                 icon: 'people',
+                image: '/images/venue/lounge.webp',
+                objectPosition: '55% 65%',
             },
             {
                 title: 'Студия',
                 description: 'Микрофоны, инструменты и микшерный пульт.',
                 icon: 'faders',
+                image: '/images/venue/mixing-desk.webp',
+                objectPosition: '55% 55%',
             },
-        ],
+        ] satisfies VenueFeature[],
         gallery: [
             {
                 src: '/images/venue/stage.webp',

@@ -1,7 +1,7 @@
 import { site } from '@/data/site';
-import { Icon } from './Icon';
 import { Reveal } from './Reveal';
 import { SectionEyebrow } from './SectionEyebrow';
+import { VenueFeatureCard } from './VenueFeatureCard';
 import { VenueGallery } from './VenueGallery';
 
 export function VenueSection() {
@@ -21,20 +21,7 @@ export function VenueSection() {
 
       <div className="venue-features mt-6 grid gap-4">
         {venue.features.map((feature, index) => (
-          <Reveal key={feature.title} delay={index * 60} className={`tonal-card venue-feature group flex h-full min-w-0 flex-col${index === 0 ? ' venue-feature-lead' : ''}`}>
-            <div className="venue-feature-meta flex items-center justify-between">
-              <Icon name={feature.icon} className="venue-feature-icon h-7 w-7 text-accent-ink transition-transform duration-300 group-hover:-translate-y-1" />
-              <span className="venue-feature-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-            </div>
-            <div className="venue-feature-body">
-              <h3 className="venue-feature-title mt-10 text-lg font-semibold tracking-tight">{feature.title}</h3>
-              <p className="venue-feature-copy mt-3 text-sm leading-relaxed text-detail">{feature.description}</p>
-            </div>
-            <svg className="venue-feature-corner" width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true" focusable="false">
-              <path d="M4 24 24 4v20H4Z" />
-              <path d="m12 24 12-12m-6 12 6-6" />
-            </svg>
-          </Reveal>
+          <VenueFeatureCard key={feature.title} feature={feature} lead={index === 0} delay={index * 60} />
         ))}
       </div>
 
