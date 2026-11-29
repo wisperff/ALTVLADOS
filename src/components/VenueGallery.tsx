@@ -149,7 +149,7 @@ export function VenueGallery({ photos }: { photos: readonly VenuePhoto[] }) {
           <li key={photo.src} className="venue-slide" aria-label={`${photo.label} — кадр ${index + 1} из ${photos.length}`}>
             <figure className="gallery-card overflow-hidden border border-edge-subtle bg-panel">
               <div className="venue-slide-image">
-                <Image src={assetPath(photo.src)} alt={photo.alt} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 48px)" className="object-cover" />
+                <Image src={assetPath(photo.src)} alt={photo.alt} fill loading="lazy" decoding="async" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, calc(100vw - 48px)" className="object-cover" />
               </div>
             </figure>
           </li>

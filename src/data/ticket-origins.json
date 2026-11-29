@@ -1,0 +1,52 @@
+{
+  "qtickets": {
+    "frameSrc": [
+      "https://qtickets.ru",
+      "https://*.qtickets.ru"
+    ],
+    "scriptSrc": [
+      "https://cdn.qtickets.tech"
+    ],
+    "scriptPaths": {
+      "https://cdn.qtickets.tech": ["/openapi.js"]
+    }
+  },
+  "ticketscloud": {
+    "frameSrc": [
+      "https://ticketscloud.org",
+      "https://ticketscloud.com",
+      "https://sr.ticketscloud.org"
+    ],
+    "scriptSrc": [
+      "https://ticketscloud.com",
+      "https://ticketscloud.org"
+    ],
+    "scriptPaths": {
+      "https://ticketscloud.com": ["/static/scripts/widget/tcwidget.js"],
+      "https://ticketscloud.org": ["/static/scripts/widget/tcwidget.js"]
+    }
+  },
+  "yandex": {
+    "frameSrc": [
+      "https://widget.afisha.yandex.ru"
+    ],
+    "scriptSrc": [
+      "https://widget.afisha.yandex.ru"
+    ],
+    "scriptPaths": {
+      "https://widget.afisha.yandex.ru": ["/dealer/dealer.js"]
+    }
+  },
+  "timepad": {
+    "frameSrc": [
+      "https://timepad.ru",
+      "https://*.timepad.ru"
+    ],
+    "scriptSrc": [
+      "https://timepad.ru"
+    ],
+    "scriptPaths": {
+      "https://timepad.ru": ["/js/tpwf/loader/min/loader.js"]
+    }
+  }
+}

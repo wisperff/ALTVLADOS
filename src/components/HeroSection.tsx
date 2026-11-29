@@ -14,7 +14,7 @@ export function HeroSection() {
         <div className="hero-grid">
           <div className="hero-copy">
             <p className="hero-alias">{site.alias}<span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" focusable="false"><path d="M10 2v16M2 10h16M4.35 4.35l11.3 11.3M4.35 15.65l11.3-11.3" /></svg></span></p>
-            <h1 id="hero-title" className="hero-title">{site.hero.title.slice(0, 3)}<br />{site.hero.title.slice(3)}<span className="hero-period" aria-hidden="true">.</span></h1>
+            <h1 id="hero-title" className="hero-title">{site.hero.title.slice(0, 3)}<br />{site.hero.title.slice(3)}</h1>
             <p className="hero-tagline">{site.hero.tagline}</p>
             <p className="hero-description">{site.hero.description}</p>
             <div className="hero-buttons">
@@ -27,7 +27,7 @@ export function HeroSection() {
             <div className="art-label"><span className="art-label-dot" /><span>{site.hero.visualLabel}</span><Icon name="arrowDown" /></div>
           </AmbientStage>
         </div>
-        <div className="hero-bottom"><span className="hero-city">{site.hero.city}</span><a className="hero-scroll" href="#shows">{site.hero.scroll}<Icon name="arrowDown" /></a></div>
+        <div className="hero-bottom"><a className="hero-scroll" href="#shows">{site.hero.scroll}<Icon name="arrowDown" /></a></div>
       </div>
       <Marquee>
         <div className="ticker-motion">

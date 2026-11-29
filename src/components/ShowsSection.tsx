@@ -14,7 +14,15 @@ export function ShowsSection() {
   return <section id="shows" className="section-shell section-space" aria-labelledby="shows-title">
     <Reveal><SectionEyebrow label={content.eyebrow} /><div className="section-heading"><h2 id="shows-title" className="section-title">{content.title}<span className="accent"> /</span></h2><span className="status-label punk-sticker"><span className="status-dot" />{placeholder ? content.status : content.mode === 'demo' ? content.demoLabel : content.liveLabel}</span></div></Reveal>
     {placeholder ? <Reveal><div className="show-placeholder glass-surface">
-      <div className="show-visual" aria-hidden="true"><span className="show-orbit orbit-one" /><span className="show-orbit orbit-two" /><div className="wave-mark">{[2, 4, 6, 8, 10, 7, 5, 3, 5, 8, 10, 6, 4, 2].map((height, index) => <i key={index} style={{ height: `${height * 9}px` }} />)}</div></div>
+      <div className="show-visual" aria-hidden="true">
+        <div className="show-poster">
+          <span className="show-poster-alias">{site.alias}</span>
+          <strong className="show-poster-wordmark">{site.hero.title.slice(0, 3)}<br />{site.hero.title.slice(3)}</strong>
+          <svg className="show-poster-stripes" viewBox="0 0 240 32" fill="none" focusable="false">
+            <path d="m0 32 20-32h34L34 32Zm50 0L70 0h34L84 32Zm50 0 20-32h34l-20 32Zm50 0 20-32h34l-20 32Zm50 0 20-32h20l-20 32Z" fill="currentColor" />
+          </svg>
+        </div>
+      </div>
       <div className="show-placeholder-copy"><p className="eyebrow accent">{content.emptyLabel}</p><h3>{content.emptyTitle}</h3><p className="text-muted">{content.emptyDescription}</p>
         <a className="button button-primary mt-7" href={telegram.href || '#contacts'} target={telegram.href ? '_blank' : undefined} rel={telegram.href ? 'noopener noreferrer' : undefined}>{telegram.href ? telegram.buttonLabel : content.telegramLabel}<Icon name="arrowUpRight" /></a>
       </div>

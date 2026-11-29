@@ -194,13 +194,17 @@ export function createThemeTransitionController() {
         try {
           const rect = control.getBoundingClientRect();
           const style = window.getComputedStyle(control);
+          // The theme button has uniform CSS corners; its visible square area
+          // must remain clickable while a native snapshot retargets the gesture.
+          const radius = Math.max(0, Math.min(rect.width / 2, rect.height / 2,
+            Number.parseFloat(style.borderTopLeftRadius || style.borderRadius) || 0));
+          const nearestX = Math.max(rect.left + radius, Math.min(x, rect.left + rect.width - radius));
+          const nearestY = Math.max(rect.top + radius, Math.min(y, rect.top + rect.height - radius));
           return [rect.left, rect.top, rect.width, rect.height].every(Number.isFinite) &&
             style.visibility === 'visible' && style.pointerEvents !== 'none' &&
             rect.width > 0 && rect.height > 0 &&
-            (control === button
-              ? Math.hypot((x - rect.left - rect.width / 2) / (rect.width / 2),
-                (y - rect.top - rect.height / 2) / (rect.height / 2)) <= 1
-              : x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height) &&
+            x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height &&
+            (control !== button || Math.hypot(x - nearestX, y - nearestY) <= radius) &&
             (!requireLiveHit || (typeof document.elementFromPoint === 'function' &&
               control.contains(document.elementFromPoint(x, y))));
         } catch {
