@@ -52,7 +52,6 @@ export const site = {
         closeMenu: 'Закрыть меню',
         home: 'Altzavod — на главную',
         skip: 'Перейти к содержимому',
-        arrow: 'Перейти',
         backToTop: 'Наверх',
         navigationLabel: 'Навигация по сайту',
         theme: {
@@ -67,7 +66,6 @@ export const site = {
         description: 'Концерты, лайнапы и новости площадки. Следи за анонсами в Telegram.',
         primary: 'Афиша и билеты',
         secondary: 'Открыть Telegram',
-        visual: '/images/hero-industrial.svg',
         visualAlt: 'Фирменный знак Altzavod: колонка-буква «А», глаз с лучами и басовый динамик',
         visualLabel: 'Живая музыка',
         scroll: 'К афише',
@@ -88,6 +86,7 @@ export const site = {
         liveLabel: 'Ближайшие концерты',
         telegramLabel: 'Открыть Telegram'
     },
+    // Только вымышленные примеры для demo, не реальные события или ID оператора.
     shows: [
         {
             id: 'demo-1',
@@ -124,11 +123,14 @@ export const site = {
         },
     ] satisfies Show[],
     tickets: {
+        // Оператор и его URL заполняются владельцем по договору и документации сервиса.
+        // До подключения реальных продаж сохраняйте demo.
         provider: 'demo' as TicketOperator,
-        // HTTPS embedUrl из кабинета оператора.
-        // scriptUrl подключается только в открытой модалке.
+        // HTTPS URL виджета из кабинета; Show.embedUrl может переопределить его для события.
         embedUrl: '',
+        // Необязательный официальный HTTPS скрипт, только внутри открытых билетов.
         scriptUrl: '',
+        // Реальная оферта оператора для модалки и, по умолчанию, футера.
         offerUrl: '',
         title: 'Билеты в Altzavod',
         description: 'Билеты на концерты Altzavod / Altfactory.',
@@ -245,9 +247,10 @@ export const site = {
             description: 'Концертные анонсы, лайнапы и новости — в закрытой группе Telegram.',
             buttonLabel: 'Открыть Telegram',
             pendingLabel: 'Ссылка скоро появится',
+            // Существующий канал; владелец подтверждает его перед запуском. null отключает внешний переход.
             href: 'https://t.me/altzavod' as string | null,
-            longCTA: 'Открыть Telegram',
         },
+        // Заполняйте только подтверждённые HTTPS / mailto: / tel: контакты; null не отображается.
         other: [
             { label: 'ВКонтакте', href: null as string | null },
             { label: 'Email', href: null as string | null }
@@ -277,6 +280,7 @@ export const site = {
         },
         offer: {
             label: 'Оферта билетного оператора',
+            // Необязательное переопределение tickets.offerUrl только для футера.
             href: null as string | null,
             pendingLabel: 'Оферта — после подключения продаж',
         },

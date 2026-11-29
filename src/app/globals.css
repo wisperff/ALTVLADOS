@@ -383,7 +383,7 @@ html.theme-transitioning .site-header { transform: translate3d(0, 0, 0) !importa
   .ticket-dialog::backdrop { transition-duration: 80ms; }
   .mobile-menu-panel, .mobile-menu-panel[data-state], .mobile-menu-backdrop, .mobile-menu-backdrop[data-state], .mobile-nav a { transform: none; transition: opacity 80ms linear; transition-delay: 0ms !important; }
   .button:hover, .button:active, .ticket-close:active, .hero-route:hover svg, .punk-tag, .punk-sticker, .hero-alias span { transform: none; }
-  .ticker-motion { animation-duration: 72s; }
+  .ticker-motion { animation-play-state: paused; will-change: auto; }
   .button, .ticket-close, .contact-chip { transition: opacity 120ms linear; }
   .contact-chip:hover { transform: none; }
   .theme-icon { transform: none; transition: opacity 80ms linear; }
