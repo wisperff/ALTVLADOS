@@ -62,14 +62,14 @@ export const site = {
     hero: {
         eyebrow: 'Независимая концертная площадка',
         title: 'ALTZAVOD',
-        tagline: 'Встретимся у сцены.',
+        tagline: 'Громко. Вживую. По-своему.',
         description: 'Концерты, лайнапы и новости площадки. Следи за анонсами в Telegram.',
         primary: 'Афиша и билеты',
         secondary: 'Открыть Telegram',
         visualAlt: 'Фирменный знак Altzavod: колонка-буква «А», глаз с лучами и басовый динамик',
-        visualLabel: 'Живая музыка',
+        visualLabel: 'Только живой звук',
         scroll: 'К афише',
-        ticker: ['ЖИВОЙ ЗВУК', 'КОНЦЕРТЫ', 'ALTZAVOD', 'ALTFACTORY', 'СЦЕНА И СТУДИЯ']
+        ticker: ['ALTZAVOD', 'ГРОМКО', 'ЖИВОЙ ЗВУК', 'ALTFACTORY', 'ПО-СВОЕМУ']
     },
     showsSection: {
         eyebrow: 'БЛИЖАЙШИЕ СОБЫТИЯ',
@@ -172,7 +172,7 @@ export const site = {
             {
                 title: 'Студия',
                 description: 'Микрофоны, инструменты и микшерный пульт.',
-                icon: 'sound',
+                icon: 'faders',
             },
         ],
         gallery: [
@@ -266,7 +266,7 @@ export const site = {
     },
     footer: {
         copyright: 'Altzavod / Altfactory',
-        tagline: 'Концерты, студия и встречи.',
+        tagline: 'Увидимся у сцены.',
         // TODO: до публикации заменить заглушку проверенным наименованием владельца площадки.
         legalName: 'Реквизиты площадки — скоро',
         // TODO: до публикации добавить проверенные реквизиты: юрлицо / ИП, ИНН и ОГРН / ОГРНИП.
@@ -284,7 +284,7 @@ export const site = {
             href: null as string | null,
             pendingLabel: 'Оферта — после подключения продаж',
         },
-        credit: 'Слушаем вживую.',
+        credit: 'Делаем громче.',
     },
 } as const;
 

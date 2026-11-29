@@ -2,7 +2,7 @@ import { site } from '@/data/site';
 import { Icon } from './Icon';
 import { BrandMark } from './BrandMark';
 import { PrivacyDisclosure, PrivacyLink } from './PrivacyLink';
-import { RagRugRunner } from './RagRugRunner';
+import { RugInstrument } from './RugInstrument';
 
 export function Footer() {
   const footer = site.footer;
@@ -10,11 +10,7 @@ export function Footer() {
   return (
     <footer className="site-footer" style={{ paddingBottom: 'var(--cookie-reserve, 0px)' }}>
       <div className="section-shell !py-10 sm:!py-14">
-        <div className="footer-rug-zone">
-          <div className="footer-rug-art pointer-events-none select-none" aria-hidden="true">
-            <RagRugRunner className="footer-rug-runner" orientation="horizontal" />
-          </div>
-        </div>
+        <RugInstrument />
 
         <div className="footer-main flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
           <div className="min-w-0">
