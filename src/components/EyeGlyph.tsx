@@ -39,6 +39,8 @@ export const EYE_RAY_PATHS = [
 const OUTER_RING_PATH = "M1045.81 1257.88A399 399 0 1 0 247.807 1257.88A399 399 0 1 0 1045.81 1257.88ZM905.807 1257.88A259 259 0 1 0 387.807 1257.88A259 259 0 1 0 905.807 1257.88Z";
 const INNER_RING_PATH = "M875.807 1259.38A228.5 228.5 0 1 0 418.807 1259.38A228.5 228.5 0 1 0 875.807 1259.38ZM785.807 1259.38A138.5 138.5 0 1 0 508.807 1259.38A138.5 138.5 0 1 0 785.807 1259.38Z";
 const PUPIL_RING_PATH = "M740.807 1257.38A93.5 93.5 0 1 0 553.807 1257.38A93.5 93.5 0 1 0 740.807 1257.38ZM693.807 1257.38A46.5 46.5 0 1 0 600.807 1257.38A46.5 46.5 0 1 0 693.807 1257.38Z";
+// Let the shared aperture clip paint its edge once, avoiding double antialias coverage.
+const OUTER_FIELD_PATH = 'M0 0H1734V2066H0ZM1103.81 1244.38A447.503 435.496 0 1 0 208.804 1244.38A447.503 435.496 0 1 0 1103.81 1244.38Z';
 
 type EyeGlyphProps = {
   id: string;
@@ -65,33 +67,28 @@ export function EyeGlyph({
   if (!animated) return <path d={EYE_ORIGINAL_PATH} fill={paper} />;
 
   const clip = `${id}-aperture`;
-  const mask = `${id}-iris-mask`;
   return (
     <>
       <defs>
         <clipPath id={clip} clipPathUnits="userSpaceOnUse">
           <path d={EYE_APERTURE_PATH} />
         </clipPath>
-        <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="1734" height="2066" style={{ maskType: 'luminance' }}>
-          <rect width="1734" height="2066" fill="white" />
-          <ellipse cx="656.307" cy="1244.38" rx="447.503" ry="435.496" fill="black" />
-          <g ref={outerPupilRef} className={outerPupilClassName}>
-            <path d={OUTER_RING_PATH} fill="white" fillRule="evenodd" />
-          </g>
-          <g ref={pupilRef} className={pupilClassName}>
-            <path d={INNER_RING_PATH} fill="white" fillRule="evenodd" />
-            <path d={PUPIL_RING_PATH} fill="white" fillRule="evenodd" />
-            <circle cx="647.307" cy="1257.7" r="6.5" fill="white" />
-          </g>
-        </mask>
       </defs>
       <g fill={paper}>
         {EYE_RAY_PATHS.map((path, index) => <path key={index} d={path} />)}
       </g>
       <g className={blinkClassName}>
-        {/* Only the paper shape is visible: black exists solely inside the mask. */}
+        {/* Transparent cutouts and both moving layers share one stationary aperture. */}
         <g clipPath={`url(#${clip})`}>
-          <rect width="1734" height="2066" fill={paper} mask={`url(#${mask})`} />
+          <path d={OUTER_FIELD_PATH} fill={paper} fillRule="evenodd" />
+          <g ref={outerPupilRef} className={outerPupilClassName}>
+            <path d={OUTER_RING_PATH} fill={paper} fillRule="evenodd" />
+          </g>
+          <g ref={pupilRef} className={pupilClassName}>
+            <path d={INNER_RING_PATH} fill={paper} fillRule="evenodd" />
+            <path d={PUPIL_RING_PATH} fill={paper} fillRule="evenodd" />
+            <circle cx="647.307" cy="1257.7" r="6.5" fill={paper} />
+          </g>
         </g>
       </g>
     </>

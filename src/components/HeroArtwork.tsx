@@ -24,7 +24,8 @@ export function HeroArtwork({ label }: { label: string }) {
     const iris = pupil.current;
     const eyelid = svg?.querySelector<SVGGElement>('.hero-eye-blink');
     if (!svg || !outerIris || !iris || !eyelid) return;
-    const stage = svg.closest('.hero-art') || svg;
+    const stage = svg.closest<HTMLElement>('.hero-art');
+    if (!stage) return;
     const pointer = window.matchMedia(POINTER_QUERY);
     const motion = window.matchMedia(MOTION_QUERY);
     let mounted = true;
@@ -73,26 +74,16 @@ export function HeroArtwork({ label }: { label: string }) {
     }
 
     function measure(): EyeGeometry | null {
-      try {
-        const matrix = svg!.getScreenCTM?.();
-        if (matrix) {
-          const determinant = matrix.a * matrix.d - matrix.b * matrix.c;
-          if (Number.isFinite(determinant) && Math.abs(determinant) > .000001) {
-            return {
-              x: EYE_IRIS_CENTER.x * matrix.a + EYE_IRIS_CENTER.y * matrix.c + matrix.e,
-              y: EYE_IRIS_CENTER.x * matrix.b + EYE_IRIS_CENTER.y * matrix.d + matrix.f,
-              xx: matrix.d / determinant, xy: -matrix.c / determinant,
-              yx: -matrix.b / determinant, yy: matrix.a / determinant,
-            };
-          }
-        }
-      } catch { /* Older embedded SVG engines use the equivalent contain geometry. */ }
-      const rect = svg!.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
-      const scale = Math.min(rect.width / VIEW_WIDTH, rect.height / VIEW_HEIGHT);
+      // The stage never follows the pointer; measuring the translated SVG would feed
+      // its own parallax back into the gaze target. Absolute layers fill this client box.
+      const rect = stage!.getBoundingClientRect();
+      const width = stage!.clientWidth;
+      const height = stage!.clientHeight;
+      if (width <= 0 || height <= 0) return null;
+      const scale = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT);
       return {
-        x: rect.left + (rect.width - VIEW_WIDTH * scale) / 2 + EYE_IRIS_CENTER.x * scale,
-        y: rect.top + (rect.height - VIEW_HEIGHT * scale) / 2 + EYE_IRIS_CENTER.y * scale,
+        x: rect.left + stage!.clientLeft + (width - VIEW_WIDTH * scale) / 2 + EYE_IRIS_CENTER.x * scale,
+        y: rect.top + stage!.clientTop + (height - VIEW_HEIGHT * scale) / 2 + EYE_IRIS_CENTER.y * scale,
         xx: 1 / scale, xy: 0, yx: 0, yy: 1 / scale,
       };
     }
@@ -115,8 +106,8 @@ export function HeroArtwork({ label }: { label: string }) {
         pointerPending = false;
       }
       const moving = dampPoint(current, target, motionDelta(now, previousFrame));
-      outerIris!.style.transform = `translate3d(${current.x * EYE_MOTION_DEPTH.outer}px, ${current.y * EYE_MOTION_DEPTH.outer}px, 0)`;
-      iris!.style.transform = `translate3d(${current.x * EYE_MOTION_DEPTH.inner}px, ${current.y * EYE_MOTION_DEPTH.inner}px, 0)`;
+      outerIris!.style.transform = `translate3d(${Math.round(current.x * EYE_MOTION_DEPTH.outer * 1000) / 1000}px, ${Math.round(current.y * EYE_MOTION_DEPTH.outer * 1000) / 1000}px, 0)`;
+      iris!.style.transform = `translate3d(${Math.round(current.x * EYE_MOTION_DEPTH.inner * 1000) / 1000}px, ${Math.round(current.y * EYE_MOTION_DEPTH.inner * 1000) / 1000}px, 0)`;
       previousFrame = moving ? now : 0;
       if (moving) frame = window.requestAnimationFrame(update);
     }
@@ -277,7 +268,7 @@ export function HeroArtwork({ label }: { label: string }) {
     function checkVisibility() {
       viewportFrame = null;
       if (!mounted) return;
-      const rect = svg!.getBoundingClientRect();
+      const rect = stage!.getBoundingClientRect();
       visible = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
       sync();
     }
@@ -322,7 +313,7 @@ export function HeroArtwork({ label }: { label: string }) {
           visible = entry.isIntersecting;
           sync();
         }, { threshold: .02 });
-        observer.observe(svg);
+        observer.observe(stage);
       } catch {
         observer?.disconnect();
         observer = null;
@@ -332,7 +323,7 @@ export function HeroArtwork({ label }: { label: string }) {
     const resize = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(() => {
       if (mounted) onViewportChange();
     }) : null;
-    resize?.observe(svg);
+    resize?.observe(stage);
     const fontsSettled = () => { if (mounted) onViewportChange(); };
     void document.fonts?.ready.then(fontsSettled, fontsSettled);
 
