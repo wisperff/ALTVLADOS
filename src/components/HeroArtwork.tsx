@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { dampPoint, motionDelta, type MotionPoint } from '@/lib/motion';
-import { EyeGlyph, EYE_IRIS_CENTER, EYE_VIEW_BOX } from './EyeGlyph';
+import { EyeGlyph, EYE_APERTURE_CENTER, EYE_IRIS_CENTER, EYE_MOTION_BOUNDS, EYE_MOTION_DEPTH, EYE_VIEW_BOX } from './EyeGlyph';
 import './hero-eye.css';
 
 const POINTER_QUERY = '(min-width: 768px) and (hover: hover) and (pointer: fine)';
@@ -14,14 +14,17 @@ type EyeGeometry = { x: number; y: number; xx: number; xy: number; yx: number; y
 /** The transparent eye mark shares its geometry with the static brand and favicon. */
 export function HeroArtwork({ label }: { label: string }) {
   const artwork = useRef<SVGSVGElement>(null);
+  const outerPupil = useRef<SVGGElement>(null);
   const pupil = useRef<SVGGElement>(null);
   const prefix = useId();
 
   useEffect(() => {
     const svg = artwork.current;
+    const outerIris = outerPupil.current;
     const iris = pupil.current;
     const eyelid = svg?.querySelector<SVGGElement>('.hero-eye-blink');
-    if (!svg || !iris || !eyelid) return;
+    if (!svg || !outerIris || !iris || !eyelid) return;
+    const stage = svg.closest('.hero-art') || svg;
     const pointer = window.matchMedia(POINTER_QUERY);
     const motion = window.matchMedia(MOTION_QUERY);
     let mounted = true;
@@ -65,6 +68,7 @@ export function HeroArtwork({ label }: { label: string }) {
       hasPointer = pointerPending = false;
       current.x = current.y = target.x = target.y = 0;
       geometry = null;
+      outerIris!.style.removeProperty('transform');
       iris!.style.removeProperty('transform');
     }
 
@@ -101,17 +105,18 @@ export function HeroArtwork({ label }: { label: string }) {
         if (geometry) {
           const x = point.x - geometry.x;
           const y = point.y - geometry.y;
-          const localX = (x * geometry.xx + y * geometry.xy) / 140;
-          const localY = (x * geometry.yx + y * geometry.yy) / 140;
+          const localX = (x * geometry.xx + y * geometry.xy) / 490;
+          const localY = (x * geometry.yx + y * geometry.yy) / 490;
           const radius = Math.hypot(localX, localY);
           const saturation = radius > 0 ? Math.tanh(radius) * .9999 / radius : 0;
-          target.x = localX * saturation * 22;
-          target.y = localY * saturation * 11;
+          target.x = localX * saturation * EYE_MOTION_BOUNDS.x;
+          target.y = localY * saturation * EYE_MOTION_BOUNDS.y;
         }
         pointerPending = false;
       }
       const moving = dampPoint(current, target, motionDelta(now, previousFrame));
-      iris!.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+      outerIris!.style.transform = `translate3d(${current.x * EYE_MOTION_DEPTH.outer}px, ${current.y * EYE_MOTION_DEPTH.outer}px, 0)`;
+      iris!.style.transform = `translate3d(${current.x * EYE_MOTION_DEPTH.inner}px, ${current.y * EYE_MOTION_DEPTH.inner}px, 0)`;
       previousFrame = moving ? now : 0;
       if (moving) frame = window.requestAnimationFrame(update);
     }
@@ -141,13 +146,23 @@ export function HeroArtwork({ label }: { label: string }) {
       if (event.target === eyelid && event.animationName === 'hero-eye-blink') finishBlink();
     }
 
+    function startBlink(manual = false) {
+      if (!mounted || !active || blurred || document.hidden || motion.matches || (!manual && cursorAway) || blinkCleanupTimer !== null || eyelid!.dataset.blinking === 'true') return;
+      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+      blinkTimer = null;
+      eyelid!.dataset.blinking = 'true';
+      blinkCleanupTimer = window.setTimeout(finishBlink, 230);
+    }
+
+    function onStageClick() {
+      startBlink(true);
+    }
+
     function scheduleBlink() {
       if (!mounted || !active || blurred || cursorAway || blinkTimer !== null || blinkCleanupTimer !== null) return;
       blinkTimer = window.setTimeout(() => {
         blinkTimer = null;
-        if (!mounted || !active || blurred || cursorAway) return;
-        eyelid!.dataset.blinking = 'true';
-        blinkCleanupTimer = window.setTimeout(finishBlink, 230);
+        startBlink();
       }, randomDelay(7000, 11000));
     }
 
@@ -159,8 +174,8 @@ export function HeroArtwork({ label }: { label: string }) {
         hasPointer = pointerPending = false;
         const angle = Math.random() * Math.PI * 2;
         const radius = Math.random() < .35 ? 0 : randomDelay(.12, .35);
-        target.x = Math.cos(angle) * radius * 22;
-        target.y = Math.sin(angle) * radius * 11;
+        target.x = Math.cos(angle) * radius * EYE_MOTION_BOUNDS.x;
+        target.y = Math.sin(angle) * radius * EYE_MOTION_BOUNDS.y;
         scheduleUpdate();
         scheduleIdle(false);
       }, first ? randomDelay(2500, 3500) : randomDelay(2500, 4500));
@@ -299,6 +314,7 @@ export function HeroArtwork({ label }: { label: string }) {
     window.addEventListener('blur', onBlur);
     window.addEventListener('focus', onFocus);
     eyelid.addEventListener('animationend', onAnimationEnd);
+    stage.addEventListener('click', onStageClick, { passive: true });
     if (typeof window.IntersectionObserver === 'function') {
       try {
         observer = new window.IntersectionObserver(([entry]) => {
@@ -331,6 +347,7 @@ export function HeroArtwork({ label }: { label: string }) {
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
       eyelid.removeEventListener('animationend', onAnimationEnd);
+      stage.removeEventListener('click', onStageClick);
       stopIdle();
       stopBlink();
       if (viewportFrame !== null) window.cancelAnimationFrame(viewportFrame);
@@ -342,10 +359,10 @@ export function HeroArtwork({ label }: { label: string }) {
   }, []);
 
   return (
-    <svg ref={artwork} className="hero-image hero-artwork" data-eye-motion="off" xmlns="http://www.w3.org/2000/svg" viewBox={EYE_VIEW_BOX} preserveAspectRatio="xMidYMid meet" fill="none" role="img" aria-label={label} focusable="false">
+    <svg ref={artwork} className="hero-image hero-artwork" data-eye-motion="off" xmlns="http://www.w3.org/2000/svg" viewBox={EYE_VIEW_BOX} preserveAspectRatio="xMidYMid meet" fill="none" role="img" aria-label={label} focusable="false" style={{ '--eye-blink-x': `${EYE_APERTURE_CENTER.x}px`, '--eye-blink-y': `${EYE_APERTURE_CENTER.y}px` } as CSSProperties}>
       <title>Altzavod — свой взгляд на музыку</title>
       <desc>Графический глаз с концентрическими кольцами и расходящимися трафаретными лучами.</desc>
-      <EyeGlyph id={prefix} pupilRef={pupil} blinkClassName="hero-eye-blink" pupilClassName="hero-eye-pupil" ink="#09090b" paper="#f4f4f5" />
+      <EyeGlyph id={prefix} animated outerPupilRef={outerPupil} pupilRef={pupil} blinkClassName="hero-eye-blink" outerPupilClassName="hero-eye-outer" pupilClassName="hero-eye-pupil" paper="#f4f4f5" />
     </svg>
   );
 }

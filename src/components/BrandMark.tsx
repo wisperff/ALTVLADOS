@@ -6,7 +6,7 @@ type BrandMarkProps = {
   decorative?: boolean;
 };
 
-/** Static, theme-aware version of the same hand-traced eye used by the hero. */
+/** Static, theme-aware version of the original eye used by the hero. */
 export function BrandMark({ className, decorative = true }: BrandMarkProps) {
   const id = useId();
   return (
@@ -21,7 +21,7 @@ export function BrandMark({ className, decorative = true }: BrandMarkProps) {
       aria-hidden={decorative ? true : undefined}
       focusable="false"
     >
-      <EyeGlyph id={id} ink="var(--page-bg, #09090b)" paper="var(--text-primary, #f4f4f5)" />
+      <EyeGlyph id={id} paper="var(--text-primary, #f4f4f5)" />
     </svg>
   );
 }
