@@ -78,7 +78,21 @@ function weavePaths() {
 
 const woven = weavePaths();
 const horizontalBands = [...woven.stripes].reverse();
-const interactiveFringe = [...bottomStrands, ...topStrands];
+
+// Every original thread remains; only neighbouring yarns share one moving node.
+function fringeBundles(strands: ReturnType<typeof fringeStrands>) {
+  return Array.from({ length: 20 }, (_, index) => {
+    const bundle = strands.slice(Math.floor(index * strands.length / 20), Math.floor((index + 1) * strands.length / 20));
+    return {
+      colors: fringePaths(bundle),
+      path: bundle.map(strand => strand.path).join(''),
+      across: bundle.reduce((sum, strand) => sum + strand.across, 0) / bundle.length,
+    };
+  });
+}
+
+const leftFringe = fringeBundles(bottomStrands);
+const interactiveFringe = [...leftFringe, ...fringeBundles(topStrands)];
 
 /** Absolute x positions in the horizontal 600×240 viewBox, ordered left to right. */
 export const rugBandCenters: readonly number[] = Object.freeze(
@@ -116,7 +130,7 @@ export function RagRugRunner({ className = "", orientation = "vertical", interac
           <path key={color} id={`${id}-yarn-${index}`} d={topFringe[index] + bottomFringe[index]} />
         ))}
         <clipPath id={`${id}-cloth`}>
-          <path d="M24 47 43 46 68 47 91 45 118 47 141 46 168 47 190 45 215 47 217 74 216 103 218 131 217 158 218 186 216 214 218 242 217 271 218 298 216 326 217 355 215 383 217 412 216 440 217 468 215 497 216 525 215 553 193 554 169 553 144 555 119 553 97 554 72 553 24 554 23 527 25 499 23 470 24 442 23 414 25 385 23 357 24 329 23 301 25 273 23 245 24 217 23 189 25 161 24 133 25 104 23 75Z" />
+          <path transform={interactive ? rotation : undefined} d="M24 47 43 46 68 47 91 45 118 47 141 46 168 47 190 45 215 47 217 74 216 103 218 131 217 158 218 186 216 214 218 242 217 271 218 298 216 326 217 355 215 383 217 412 216 440 217 468 215 497 216 525 215 553 193 554 169 553 144 555 119 553 97 554 72 553 24 554 23 527 25 499 23 470 24 442 23 414 25 385 23 357 24 329 23 301 25 273 23 245 24 217 23 189 25 161 24 133 25 104 23 75Z" />
         </clipPath>
         <pattern id={`${id}-weave`} width="4" height="4" patternUnits="userSpaceOnUse">
           <path d="M.5 0v4M2.5 0v4" stroke="#171719" strokeOpacity=".22" strokeWidth=".7" />
@@ -142,10 +156,10 @@ export function RagRugRunner({ className = "", orientation = "vertical", interac
 
       {interactive ? (
         <g strokeWidth="2.25" strokeLinecap="round">
-          {interactiveFringe.map(({ path, color, across }, index) => (
-            <g key={index} data-rug-fringe={index} data-rug-edge={index < 64 ? "left" : "right"} data-rug-y={across}>
+          {interactiveFringe.map(({ path, colors, across }, index) => (
+            <g key={index} data-rug-fringe={index} data-rug-edge={index < leftFringe.length ? "left" : "right"} data-rug-y={across}>
               <g transform={rotation}>
-                <path d={path} stroke={yarn[color]} />
+                {colors.map((colorPath, color) => colorPath && <path key={yarn[color]} d={colorPath} stroke={yarn[color]} />)}
                 <path d={path} stroke="#e0c9a7" strokeOpacity=".38" strokeWidth=".7" strokeDasharray="1.2 3.6" />
                 <path data-rug-flash="" d={path} stroke="var(--accent, #dc2626)" opacity="0" />
               </g>
@@ -164,13 +178,13 @@ export function RagRugRunner({ className = "", orientation = "vertical", interac
       )}
 
       {interactive ? (
-        <>
-          <g transform={rotation} clipPath={`url(#${id}-cloth)`}>
+        <g clipPath={`url(#${id}-cloth)`}>
+          <g transform={rotation}>
             <path d="M18 42h204v516H18Z" fill="#432d35" />
           </g>
           {(horizontal ? horizontalBands : woven.stripes).map(({ cloth, slub, join, color }, index) => (
             <g key={index} data-rug-band={index}>
-              <g transform={rotation} clipPath={`url(#${id}-cloth)`}>
+              <g transform={rotation}>
                 <path d={cloth} fill={yarn[color]} />
                 <path d={slub} stroke={yarn[(color + 3) % yarn.length]} strokeOpacity=".6" strokeWidth="1.2" />
                 <path d={join} stroke={(horizontal ? woven.stripes.length - 1 - index : index) % 2 ? "#d5c4a4" : "#252329"} strokeOpacity=".23" strokeWidth=".9" />
@@ -178,10 +192,10 @@ export function RagRugRunner({ className = "", orientation = "vertical", interac
               </g>
             </g>
           ))}
-          <g transform={rotation} clipPath={`url(#${id}-cloth)`} pointerEvents="none">
+          <g transform={rotation} pointerEvents="none">
             {fabricFinish}
           </g>
-        </>
+        </g>
       ) : (
         <g transform={rotation} clipPath={`url(#${id}-cloth)`}>
           <path d="M18 42h204v516H18Z" fill="#432d35" />

@@ -28,6 +28,7 @@ export function VenueFeatureCard({
     let mounted = true;
     let visible = false;
     let tracking = false;
+    let watchingViewport = false;
     let moved = false;
     let frame: number | null = null;
     let viewportFrame: number | null = null;
@@ -79,23 +80,38 @@ export function VenueFeatureCard({
         card.addEventListener('pointermove', onPointerMove, { passive: true });
         card.addEventListener('pointerleave', reset);
         card.addEventListener('pointercancel', reset);
+        window.addEventListener('blur', reset);
       } else {
         card.removeEventListener('pointerenter', onPointerStart);
         card.removeEventListener('pointerdown', onPointerStart);
         card.removeEventListener('pointermove', onPointerMove);
         card.removeEventListener('pointerleave', reset);
         card.removeEventListener('pointercancel', reset);
+        window.removeEventListener('blur', reset);
         reset();
+      }
+    };
+
+    const watchViewport = (enabled: boolean) => {
+      if (watchingViewport === enabled) return;
+      watchingViewport = enabled;
+      if (enabled) {
+        window.addEventListener('scroll', invalidate, { passive: true });
+        window.addEventListener('resize', invalidate, { passive: true });
+      } else {
+        window.removeEventListener('scroll', invalidate);
+        window.removeEventListener('resize', invalidate);
+        if (viewportFrame !== null) window.cancelAnimationFrame(viewportFrame);
+        viewportFrame = null;
       }
     };
 
     const sync = () => {
       if (!mounted) return;
-      if (viewportFrame !== null && (document.hidden || !pointer.matches || motion.matches)) {
-        window.cancelAnimationFrame(viewportFrame);
-        viewportFrame = null;
-      }
-      setTracking(visible && pointer.matches && !motion.matches && !document.hidden);
+      const eligible = pointer.matches && !motion.matches && !document.hidden;
+      setTracking(visible && eligible);
+      // Offscreen viewport monitoring is necessary only without a working IO.
+      watchViewport(eligible && (!observer || tracking));
     };
 
     const checkVisibility = () => {
@@ -109,7 +125,7 @@ export function VenueFeatureCard({
     const invalidate = () => {
       if (!mounted) return;
       reset();
-      if (!observer && viewportFrame === null && pointer.matches && !motion.matches && !document.hidden) {
+      if (!observer && watchingViewport && viewportFrame === null && pointer.matches && !motion.matches && !document.hidden) {
         viewportFrame = window.requestAnimationFrame(checkVisibility);
       }
     };
@@ -131,10 +147,6 @@ export function VenueFeatureCard({
     const stopPointer = listen(pointer);
     const stopMotion = listen(motion);
     document.addEventListener('visibilitychange', onEnvironmentChange);
-    window.addEventListener('blur', reset);
-    window.addEventListener('scroll', invalidate, { passive: true });
-    window.addEventListener('resize', invalidate, { passive: true });
-    checkVisibility();
     if (typeof window.IntersectionObserver === 'function') {
       try {
         observer = new window.IntersectionObserver(([entry]) => {
@@ -148,6 +160,7 @@ export function VenueFeatureCard({
         observer = null;
       }
     }
+    checkVisibility();
     const resize = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(invalidate) : null;
     resize?.observe(card);
     const fontsSettled = () => { if (mounted) invalidate(); };
@@ -160,10 +173,7 @@ export function VenueFeatureCard({
       stopPointer();
       stopMotion();
       document.removeEventListener('visibilitychange', onEnvironmentChange);
-      window.removeEventListener('blur', reset);
-      window.removeEventListener('scroll', invalidate);
-      window.removeEventListener('resize', invalidate);
-      if (viewportFrame !== null) window.cancelAnimationFrame(viewportFrame);
+      watchViewport(false);
       setTracking(false);
       reset();
     };

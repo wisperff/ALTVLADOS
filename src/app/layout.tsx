@@ -13,7 +13,7 @@ const technicalFont = JetBrains_Mono({ subsets: ['cyrillic', 'latin'], weight: '
 export const metadata: Metadata = {
   title: site.metadata.title,
   description: site.metadata.description,
-  icons: { icon: assetPath('/favicon.svg') },
+  icons: { icon: { url: assetPath('/favicon.svg?v=eye-20261201'), type: 'image/svg+xml' } },
   openGraph: { title: site.metadata.title, description: site.metadata.description, locale: 'ru_RU', type: 'website' },
 };
 export const viewport: Viewport = {

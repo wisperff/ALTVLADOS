@@ -7,8 +7,6 @@
 .hero-stage-photo { object-fit: cover; object-position: 50% 45%; filter: grayscale(1) contrast(1.16) brightness(1.28); opacity: .88; }
 .hero-photo-layer::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(9 9 11 / 10%), transparent 55%, rgb(9 9 11 / 62%)); }
 .hero-symbol-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-/* Keep the mark opaque; only its original full-frame wall wash reveals the real stage. */
-.hero-symbol-layer > .hero-artwork > path:first-of-type { opacity: .14; }
 .stage-decoration { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .stage-light {
   position: absolute; left: -12%; top: -15%; width: 62%; height: 130%;

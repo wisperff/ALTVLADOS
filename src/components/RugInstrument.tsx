@@ -38,20 +38,25 @@ export function RugInstrument() {
     const flashes = bands.map(node => node.querySelector<SVGElement>('[data-rug-flash]'));
     const threads: Thread[] = [...pad.querySelectorAll<SVGGElement>('[data-rug-fringe]')].map(node => ({
       node, flash: node.querySelector<SVGElement>('[data-rug-flash]'), y: Number(node.dataset.rugY),
-      edge: node.dataset.rugEdge === 'left' ? 'left' : 'right', index: Number(node.dataset.rugFringe) % 64, offset: 0, accent: 0,
+      edge: node.dataset.rugEdge === 'left' ? 'left' : 'right', index: 0, offset: 0, accent: 0,
     }));
-    const cloth = createRugMotion(rugBandCenters.length), left = createRugMotion(64), right = createRugMotion(64);
+    const edgeThreads = { left: threads.filter(thread => thread.edge === 'left'), right: threads.filter(thread => thread.edge === 'right') };
+    for (const edge of [edgeThreads.left, edgeThreads.right]) edge.forEach((thread, index) => { thread.index = index; });
+    const cloth = createRugMotion(rugBandCenters.length), left = createRugMotion(edgeThreads.left.length), right = createRugMotion(edgeThreads.right.length);
     const meter = zone.querySelector<HTMLElement>('.rug-vu');
     const meterBars = [...zone.querySelectorAll<HTMLElement>('.rug-vu i')];
     const painted = bands.map(() => ({ offset: 0, accent: 0 }));
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = motionQuery.matches, disposed = false, visible = true;
+    const observesVisibility = typeof IntersectionObserver === 'function';
+    const lazyRect = !observesVisibility || typeof ResizeObserver !== 'function';
+    let visibilityObserved = false, trackingScroll = false;
     let audio: RugAudio | null = null, wantsSound = false, soundReady = false, audioIntent = 0;
     let frame: number | null = null, previousFrame = 0, lastHit = -Infinity, lastAudioHit = -Infinity;
     let feedbackTimer: ReturnType<typeof setTimeout> | undefined, stickerTimer: ReturnType<typeof setTimeout> | undefined;
     let chosen = Math.floor(rugBandCenters.length / 2), overdriveUntil = 0, hits: number[] = [];
     let rect: DOMRect | null = null;
-    let input: { id: number; down: boolean; x: number; y: number; band: number; strikeAt: number } | null = null;
+    let input: { id: number; down: boolean; kind: string; phase: 'pending' | 'active' | 'cancelled'; originX: number; originY: number; x: number; y: number; band: number; strikeAt: number } | null = null;
 
     function paintMeter(level: number) {
       if (meter) meter.dataset.active = String(level > .025);
@@ -122,10 +127,11 @@ export function RugInstrument() {
     }
 
     function endInput() {
-      if (input?.down) {
-        try { if (pad!.hasPointerCapture(input.id)) pad!.releasePointerCapture(input.id); } catch { /* A native pan may already own the pointer. */ }
-      }
+      const ending = input;
       input = null;
+      if (ending?.down && ending.kind !== 'touch') {
+        try { if (pad!.hasPointerCapture(ending.id)) pad!.releasePointerCapture(ending.id); } catch { /* A native pan may already own the pointer. */ }
+      }
     }
 
     function halt() {
@@ -168,14 +174,14 @@ export function RugInstrument() {
       const position = rugBandCenters[index];
       if (position < .24 || position > .76) {
         const edge = position < .5 ? 'left' : 'right';
-        const nearest = threads.filter(thread => thread.edge === edge).reduce<Thread | undefined>((best, thread) => !best || Math.abs(thread.y - y) < Math.abs(best.y - y) ? thread : best, undefined);
+        const nearest = edgeThreads[edge].reduce<Thread | undefined>((best, thread) => !best || Math.abs(thread.y - y) < Math.abs(best.y - y) ? thread : best, undefined);
         if (nearest) (edge === 'left' ? left : right).strike(nearest.index, strength, direction);
       }
       wake();
     }
 
     function position(event: PadPointer) {
-      rect ??= pad!.getBoundingClientRect();
+      if (!rect || lazyRect) rect = pad!.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       const x = (event.clientX - rect.left) / rect.width, y = (event.clientY - rect.top) / rect.height;
       if (x < 0 || x > 1 || y < 0 || y > 1) return null;
@@ -196,17 +202,36 @@ export function RugInstrument() {
 
     runtime.current = {
       down(event) {
+        if (event.pointerType === 'touch' && event.isPrimary === false && input?.kind === 'touch') input.phase = 'cancelled';
         if (!event.isPrimary || event.button !== 0 || input?.down) return;
         rect = pad!.getBoundingClientRect();
         const point = position(event);
         if (!point) return;
+        const touch = event.pointerType === 'touch';
+        input = { id: event.pointerId, down: true, kind: event.pointerType, phase: touch ? 'pending' : 'active', originX: event.clientX, originY: event.clientY, x: event.clientX, y: event.clientY, band: point.band, strikeAt: performance.now() };
+        // A finger may be starting a native vertical pan; wait for its intent.
+        if (touch) return;
         pad!.focus({ preventScroll: true });
         try { pad!.setPointerCapture(event.pointerId); } catch { /* Pointer cancellation remains safe without capture. */ }
-        input = { id: event.pointerId, down: true, x: event.clientX, y: event.clientY, band: point.band, strikeAt: performance.now() };
         strike(point.band, 1, 1, point.y);
       },
       move(event) {
         if (!event.isPrimary || input?.down && input.id !== event.pointerId || !input?.down && (event.pointerType === 'touch' || event.buttons !== 0)) return;
+        if (input?.kind === 'touch' && input.down) {
+          if (input.phase === 'cancelled') return;
+          if (input.phase === 'pending') {
+            const dx = event.clientX - input.originX, dy = event.clientY - input.originY;
+            if (Math.abs(dy) > 6 && Math.abs(dy) >= Math.abs(dx)) { input.phase = 'cancelled'; return; }
+            if (Math.abs(dx) <= 6 || Math.abs(dx) <= Math.abs(dy)) return;
+            input.phase = 'active';
+            const point = position(event);
+            if (!point) return;
+            pad!.focus({ preventScroll: true });
+            strike(point.band, clamp(.45 + Math.abs(dx) / 35), Math.sign(dx), point.y);
+            input.x = event.clientX; input.y = event.clientY; input.band = point.band; input.strikeAt = performance.now();
+            return;
+          }
+        }
         const point = position(event);
         if (!point) return;
         const now = performance.now(), dx = event.clientX - (input?.x ?? event.clientX), dy = event.clientY - (input?.y ?? event.clientY);
@@ -215,9 +240,17 @@ export function RugInstrument() {
         const shouldStrike = previousBand === undefined || point.band !== previousBand || distance > 10 && now - (input?.strikeAt ?? 0) > 65;
         const lastStrike = shouldStrike ? now : input?.strikeAt ?? now;
         if (shouldStrike) strike(point.band, clamp(.45 + distance / 35), Math.sign(dx || dy) || 1, point.y);
-        input = { id: event.pointerId, down: input?.down ?? false, x: event.clientX, y: event.clientY, band: point.band, strikeAt: lastStrike };
+        input = { id: event.pointerId, down: input?.down ?? false, kind: event.pointerType, phase: 'active', originX: input?.originX ?? event.clientX, originY: input?.originY ?? event.clientY, x: event.clientX, y: event.clientY, band: point.band, strikeAt: lastStrike };
       },
-      end(event) { if (!input || event.pointerId === input.id) endInput(); },
+      end(event) {
+        if (!input || event.pointerId !== input.id) return;
+        if (event.type === 'pointerup' && input.kind === 'touch' && input.phase === 'pending' &&
+            Math.hypot(event.clientX - input.originX, event.clientY - input.originY) <= 6) {
+          const point = position(event);
+          if (point) { pad!.focus({ preventScroll: true }); strike(point.band, 1, 1, point.y); }
+        }
+        endInput();
+      },
       key(event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
         const key = event.key;
@@ -229,18 +262,26 @@ export function RugInstrument() {
       sound() { void toggleSound(); },
     };
 
-    const dirtyRect = () => { rect = null; };
+    const dirtyRect = () => { if (!disposed) rect = null; };
+    const syncScrollTracking = () => {
+      const shouldTrack = !disposed && visibilityObserved && visible && !document.hidden;
+      if (shouldTrack === trackingScroll) return;
+      trackingScroll = shouldTrack;
+      if (trackingScroll) window.addEventListener('scroll', dirtyRect, { passive: true });
+      else window.removeEventListener('scroll', dirtyRect);
+    };
     const motionChanged = () => { reduced = motionQuery.matches; stopMotion(); };
-    const visibilityChanged = () => { if (document.hidden) halt(); };
+    const visibilityChanged = () => { dirtyRect(); if (document.hidden) halt(); syncScrollTracking(); };
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(dirtyRect) : null;
     resize?.observe(pad);
-    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+    const observer = observesVisibility ? new IntersectionObserver(entries => {
+      if (disposed) return;
+      visibilityObserved = true;
       visible = entries[0]?.isIntersecting ?? true;
+      dirtyRect(); syncScrollTracking();
       if (!visible) halt();
     }) : null;
     observer?.observe(pad);
-    window.addEventListener('scroll', dirtyRect, { passive: true });
-    window.addEventListener('resize', dirtyRect, { passive: true });
     window.addEventListener('blur', halt);
     document.addEventListener('visibilitychange', visibilityChanged);
     motionQuery.addEventListener('change', motionChanged);
@@ -248,7 +289,7 @@ export function RugInstrument() {
       disposed = true; runtime.current = null; endInput(); stopMotion();
       clearTimeout(stickerTimer); audioIntent++; audio?.dispose(); audio = null;
       observer?.disconnect(); resize?.disconnect();
-      window.removeEventListener('scroll', dirtyRect); window.removeEventListener('resize', dirtyRect); window.removeEventListener('blur', halt);
+      window.removeEventListener('scroll', dirtyRect); window.removeEventListener('blur', halt);
       document.removeEventListener('visibilitychange', visibilityChanged); motionQuery.removeEventListener('change', motionChanged);
     };
   }, []);

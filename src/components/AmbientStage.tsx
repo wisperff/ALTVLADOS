@@ -24,6 +24,7 @@ export function AmbientStage({ children }: { children: ReactNode }) {
     let mounted = true;
     let visible = false;
     let tracking = false;
+    let watchingViewport = false;
     let moved = false;
     let frame: number | null = null;
     let viewportFrame: number | null = null;
@@ -78,15 +79,28 @@ export function AmbientStage({ children }: { children: ReactNode }) {
       }
     };
 
-    const sync = () => {
-      if (!mounted) return;
-      if (document.hidden && viewportFrame !== null) {
-        window.cancelAnimationFrame(viewportFrame);
+    const watchViewport = (enabled: boolean) => {
+      if (watchingViewport === enabled) return;
+      watchingViewport = enabled;
+      if (enabled) {
+        window.addEventListener('scroll', invalidate, { passive: true });
+        window.addEventListener('resize', invalidate, { passive: true });
+      } else {
+        window.removeEventListener('scroll', invalidate);
+        window.removeEventListener('resize', invalidate);
+        if (viewportFrame !== null) window.cancelAnimationFrame(viewportFrame);
         viewportFrame = null;
       }
-      const active = visible && desktop.matches && !reducedMotion.matches && !document.hidden;
+    };
+
+    const sync = () => {
+      if (!mounted) return;
+      const eligible = desktop.matches && !reducedMotion.matches && !document.hidden;
+      const active = visible && eligible;
       stage.dataset.ambient = active ? 'running' : 'still';
       setTracking(active && !!photo && !!symbol);
+      // IO owns visibility; the fallback alone needs viewport events while offscreen.
+      watchViewport(eligible && (!observer || tracking));
     };
 
     const checkVisibility = () => {
@@ -98,10 +112,11 @@ export function AmbientStage({ children }: { children: ReactNode }) {
     };
 
     const invalidate = () => {
+      if (!mounted) return;
       geometry = null;
       if (point) reset();
       // With an observer, viewport changes invalidate only: the next pointer frame measures once.
-      if (!observer && viewportFrame === null && desktop.matches && !reducedMotion.matches && !document.hidden) {
+      if (!observer && watchingViewport && viewportFrame === null && desktop.matches && !reducedMotion.matches && !document.hidden) {
         viewportFrame = window.requestAnimationFrame(checkVisibility);
       }
     };
@@ -122,9 +137,6 @@ export function AmbientStage({ children }: { children: ReactNode }) {
     const stopMotion = listen(reducedMotion);
     const stopDesktop = listen(desktop);
     document.addEventListener('visibilitychange', onEnvironmentChange);
-    window.addEventListener('scroll', invalidate, { passive: true });
-    window.addEventListener('resize', invalidate, { passive: true });
-    checkVisibility();
     if (typeof window.IntersectionObserver === 'function') {
       try {
         observer = new window.IntersectionObserver(([entry]) => {
@@ -138,6 +150,7 @@ export function AmbientStage({ children }: { children: ReactNode }) {
         observer = null;
       }
     }
+    checkVisibility();
     const resize = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(invalidate) : null;
     resize?.observe(stage);
     const fontsSettled = () => { if (mounted) invalidate(); };
@@ -150,9 +163,7 @@ export function AmbientStage({ children }: { children: ReactNode }) {
       stopMotion();
       stopDesktop();
       document.removeEventListener('visibilitychange', onEnvironmentChange);
-      window.removeEventListener('scroll', invalidate);
-      window.removeEventListener('resize', invalidate);
-      if (viewportFrame !== null) window.cancelAnimationFrame(viewportFrame);
+      watchViewport(false);
       setTracking(false);
       reset();
       stage.dataset.ambient = 'still';

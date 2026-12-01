@@ -76,7 +76,7 @@ export const site = {
         description: 'Концерты, лайнапы и новости площадки. Следи за анонсами в Telegram.',
         primary: 'Афиша и билеты',
         secondary: 'Открыть Telegram',
-        visualAlt: 'Фирменный знак Altzavod: колонка-буква «А», глаз с лучами и басовый динамик',
+        visualAlt: 'Логотип Altzavod / Altfactory: миндалевидный глаз со смещёнными влево концентрическими кольцами и 18 неровными лучами',
         visualLabel: 'Только живой звук',
         scroll: 'К афише',
         ticker: ['ALTZAVOD', 'ГРОМКО', 'ЖИВОЙ ЗВУК', 'ALTFACTORY', 'ПО-СВОЕМУ']

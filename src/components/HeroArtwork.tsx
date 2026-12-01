@@ -1,16 +1,18 @@
 'use client';
 
 import { useEffect, useId, useRef } from 'react';
+import { EyeGlyph, EYE_IRIS_CENTER, EYE_VIEW_BOX } from './EyeGlyph';
 import './hero-eye.css';
 
-const POINTER_QUERY = '(hover: hover) and (pointer: fine)';
+const POINTER_QUERY = '(min-width: 768px) and (hover: hover) and (pointer: fine)';
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-const MARK_SCALE = 2.45;
-const EYE_X = 142 + 147 * MARK_SCALE;
-const EYE_Y = 240 + 95 * MARK_SCALE;
+const [, , VIEW_WIDTH, VIEW_HEIGHT] = EYE_VIEW_BOX.split(' ').map(Number);
 const clamp = (value: number) => Math.max(-3, Math.min(3, value));
+const quantize = (value: number) => Math.round(value * 2) / 2;
+const randomDelay = (minimum: number, maximum: number) => minimum + Math.random() * (maximum - minimum);
+type EyeGeometry = { x: number; y: number; xx: number; xy: number; yx: number; yy: number };
 
-/** The existing hero artwork with one independently animated eye. */
+/** The transparent eye mark shares its geometry with the static brand and favicon. */
 export function HeroArtwork({ label }: { label: string }) {
   const artwork = useRef<SVGSVGElement>(null);
   const pupil = useRef<SVGGElement>(null);
@@ -19,81 +21,144 @@ export function HeroArtwork({ label }: { label: string }) {
   useEffect(() => {
     const svg = artwork.current;
     const iris = pupil.current;
-    if (!svg || !iris) return;
+    const eyelid = svg?.querySelector<SVGGElement>('.hero-eye-blink');
+    if (!svg || !iris || !eyelid) return;
     const stage = svg.closest('.hero-art') || svg;
     const pointer = window.matchMedia(POINTER_QUERY);
     const motion = window.matchMedia(MOTION_QUERY);
+    let mounted = true;
+    let active = false;
+    let visible = false;
+    let tracking = false;
+    let scrollListening = false;
+    let resizeListening = false;
     let frame: number | null = null;
     let viewportFrame: number | null = null;
+    let idleTimer: number | null = null;
+    let tremorTimer: number | null = null;
+    let blinkTimer: number | null = null;
+    let tremorUntil = 0;
+    let nextBlink = 0;
     let point: { x: number; y: number } | null = null;
-    let geometry: { x: number; y: number; scale: number } | null = null;
-    let tracking = false;
-    let visible = false;
+    let base = { x: 0, y: 0 };
+    let tremor = { x: 0, y: 0 };
+    let geometry: EyeGeometry | null = null;
     let observer: IntersectionObserver | null = null;
 
-    function reset() {
+    function stopTremor() {
+      if (tremorTimer !== null) window.clearTimeout(tremorTimer);
+      tremorTimer = null;
+      tremor = { x: 0, y: 0 };
+    }
+
+    function resetPosition() {
       if (frame !== null) window.cancelAnimationFrame(frame);
       frame = null;
       point = null;
+      base = { x: 0, y: 0 };
       geometry = null;
-      iris!.style.transform = 'translate3d(0px, 0px, 0)';
+      stopTremor();
+      iris!.style.removeProperty('transform');
     }
 
-    function measure() {
+    function measure(): EyeGeometry | null {
       try {
         const matrix = svg!.getScreenCTM?.();
         if (matrix) {
-          return {
-            x: EYE_X * matrix.a + EYE_Y * matrix.c + matrix.e,
-            y: EYE_X * matrix.b + EYE_Y * matrix.d + matrix.f,
-            scale: Math.max(.001, Math.hypot(matrix.a, matrix.b) * MARK_SCALE),
-          };
+          const determinant = matrix.a * matrix.d - matrix.b * matrix.c;
+          if (Number.isFinite(determinant) && Math.abs(determinant) > .000001) {
+            return {
+              x: EYE_IRIS_CENTER.x * matrix.a + EYE_IRIS_CENTER.y * matrix.c + matrix.e,
+              y: EYE_IRIS_CENTER.x * matrix.b + EYE_IRIS_CENTER.y * matrix.d + matrix.f,
+              xx: matrix.d / determinant, xy: -matrix.c / determinant,
+              yx: -matrix.b / determinant, yy: matrix.a / determinant,
+            };
+          }
         }
-      } catch { /* Older embedded SVG implementations use the same cover geometry. */ }
+      } catch { /* Older embedded SVG engines use the equivalent contain geometry. */ }
       const rect = svg!.getBoundingClientRect();
-      const scale = Math.max(rect.width / 900, rect.height / 1100, .001);
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const scale = Math.min(rect.width / VIEW_WIDTH, rect.height / VIEW_HEIGHT);
       return {
-        x: rect.left + (rect.width - 900 * scale) / 2 + EYE_X * scale,
-        y: rect.top + (rect.height - 1100 * scale) / 2 + EYE_Y * scale,
-        scale: scale * MARK_SCALE,
+        x: rect.left + (rect.width - VIEW_WIDTH * scale) / 2 + EYE_IRIS_CENTER.x * scale,
+        y: rect.top + (rect.height - VIEW_HEIGHT * scale) / 2 + EYE_IRIS_CENTER.y * scale,
+        xx: 1 / scale, xy: 0, yx: 0, yy: 1 / scale,
       };
     }
 
     function update() {
       frame = null;
-      if (!tracking || !point) return;
+      if (!mounted || !active) return;
       geometry ||= measure();
-      const x = point.x - geometry.x;
-      const y = point.y - geometry.y;
-      const distance = Math.hypot(x, y) || 1;
-      const strength = Math.min(distance / 140, 1) * 3;
-      // Bound both local SVG motion and the final on-screen displacement to 3px.
-      const dx = Math.trunc(clamp(x / distance * strength / geometry.scale) * 1000) / 1000;
-      const dy = Math.trunc(clamp(y / distance * strength / geometry.scale) * 1000) / 1000;
+      if (!geometry) return;
+      if (point) {
+        base = {
+          x: quantize(clamp((point.x - geometry.x) / 140 * 3)),
+          y: quantize(clamp((point.y - geometry.y) / 140 * 3)),
+        };
+      }
+      // Motion is bounded in screen pixels, independent of the SVG's responsive scale.
+      const x = clamp(base.x + tremor.x);
+      const y = clamp(base.y + tremor.y);
+      const dx = Math.round((x * geometry.xx + y * geometry.xy) * 1000) / 1000;
+      const dy = Math.round((x * geometry.yx + y * geometry.yy) * 1000) / 1000;
       iris!.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+    }
+
+    function scheduleUpdate() {
+      if (mounted && active && frame === null) frame = window.requestAnimationFrame(update);
+    }
+
+    function runTremor() {
+      tremorTimer = null;
+      if (!mounted || !active || !tracking) return;
+      if (window.performance.now() >= tremorUntil) {
+        tremor = { x: 0, y: 0 };
+        scheduleUpdate();
+        return;
+      }
+      tremor = { x: Math.random() < .5 ? -.5 : .5, y: Math.random() < .5 ? -.5 : .5 };
+      scheduleUpdate();
+      tremorTimer = window.setTimeout(runTremor, Math.min(40, tremorUntil - window.performance.now()));
+    }
+
+    function blink() {
+      if (blinkTimer !== null) return;
+      eyelid!.style.transform = 'scaleY(0.06)';
+      blinkTimer = window.setTimeout(() => {
+        blinkTimer = null;
+        if (mounted) eyelid!.style.removeProperty('transform');
+      }, 70);
+      nextBlink = window.performance.now() + randomDelay(7000, 11000);
+    }
+
+    function scheduleIdle() {
+      if (!mounted || !active || idleTimer !== null) return;
+      idleTimer = window.setTimeout(() => {
+        idleTimer = null;
+        if (!mounted || !active) return;
+        point = null;
+        stopTremor();
+        const offset = () => (Math.random() < .5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3));
+        base = { x: offset(), y: offset() };
+        if (window.performance.now() >= nextBlink) blink();
+        scheduleUpdate();
+        scheduleIdle();
+      }, randomDelay(800, 2500));
     }
 
     function onPointerMove(event: Event) {
       const cursor = event as PointerEvent;
-      if (!tracking || cursor.pointerType === 'touch') return;
+      if (!tracking || cursor.pointerType === 'touch' || !Number.isFinite(cursor.clientX) || !Number.isFinite(cursor.clientY)) return;
       point = { x: cursor.clientX, y: cursor.clientY };
-      if (frame === null) frame = window.requestAnimationFrame(update);
-    }
-
-    function checkVisibility() {
-      const rect = svg!.getBoundingClientRect();
-      visible = rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
-      sync();
-    }
-
-    function onViewportChange() {
-      geometry = null;
-      if (!observer && viewportFrame === null) {
-        viewportFrame = window.requestAnimationFrame(() => {
-          viewportFrame = null;
-          checkVisibility();
-        });
+      tremorUntil = window.performance.now() + 160;
+      if (tremorTimer === null) {
+        tremorTimer = window.setTimeout(runTremor, 40);
       }
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+      idleTimer = null;
+      scheduleIdle();
+      scheduleUpdate();
     }
 
     function setTracking(enabled: boolean) {
@@ -101,115 +166,137 @@ export function HeroArtwork({ label }: { label: string }) {
       tracking = enabled;
       if (enabled) {
         stage.addEventListener('pointermove', onPointerMove, { passive: true });
-        stage.addEventListener('pointerleave', reset);
+        stage.addEventListener('pointerleave', resetPosition);
+        stage.addEventListener('pointercancel', resetPosition);
+        window.addEventListener('blur', resetPosition);
       } else {
         stage.removeEventListener('pointermove', onPointerMove);
-        stage.removeEventListener('pointerleave', reset);
-        reset();
+        stage.removeEventListener('pointerleave', resetPosition);
+        stage.removeEventListener('pointercancel', resetPosition);
+        window.removeEventListener('blur', resetPosition);
+        resetPosition();
+      }
+    }
+
+    function syncViewportListeners() {
+      const fallback = !observer && !motion.matches && !document.hidden;
+      const scroll = mounted && (tracking || fallback);
+      const resize = mounted && (active || fallback);
+      if (scroll !== scrollListening) {
+        scrollListening = scroll;
+        if (scroll) window.addEventListener('scroll', onViewportChange, { passive: true });
+        else window.removeEventListener('scroll', onViewportChange);
+      }
+      if (resize !== resizeListening) {
+        resizeListening = resize;
+        if (resize) window.addEventListener('resize', onViewportChange, { passive: true });
+        else window.removeEventListener('resize', onViewportChange);
       }
     }
 
     function sync() {
-      const active = visible && !motion.matches && !document.hidden;
-      svg!.dataset.eyeMotion = active ? 'on' : 'off';
-      setTracking(active && pointer.matches);
+      if (!mounted) return;
+      const enabled = visible && !motion.matches && !document.hidden;
+      if (active !== enabled) {
+        active = enabled;
+        if (enabled) {
+          nextBlink = window.performance.now() + randomDelay(7000, 11000);
+          scheduleIdle();
+        } else {
+          if (idleTimer !== null) window.clearTimeout(idleTimer);
+          if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+          idleTimer = blinkTimer = null;
+          eyelid!.style.removeProperty('transform');
+          resetPosition();
+        }
+      }
+      svg!.dataset.eyeMotion = enabled ? 'on' : 'off';
+      setTracking(enabled && pointer.matches);
+      if (!enabled && viewportFrame !== null) {
+        window.cancelAnimationFrame(viewportFrame);
+        viewportFrame = null;
+      }
+      syncViewportListeners();
+    }
+
+    function checkVisibility() {
+      viewportFrame = null;
+      if (!mounted) return;
+      const rect = svg!.getBoundingClientRect();
+      visible = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
+      sync();
+    }
+
+    function onViewportChange() {
+      if (!mounted) return;
+      resetPosition();
+      if (!observer && !motion.matches && !document.hidden && viewportFrame === null) {
+        viewportFrame = window.requestAnimationFrame(checkVisibility);
+      }
+    }
+
+    function onEnvironmentChange() {
+      if (!mounted) return;
+      if (motion.matches || document.hidden) sync();
+      else checkVisibility();
     }
 
     const listen = (media: MediaQueryList) => {
-      if (typeof media.addEventListener === 'function') media.addEventListener('change', sync);
-      else media.addListener(sync);
+      if (typeof media.addEventListener === 'function') media.addEventListener('change', onEnvironmentChange);
+      else media.addListener(onEnvironmentChange);
       return () => {
-        if (typeof media.removeEventListener === 'function') media.removeEventListener('change', sync);
-        else media.removeListener(sync);
+        if (typeof media.removeEventListener === 'function') media.removeEventListener('change', onEnvironmentChange);
+        else media.removeListener(onEnvironmentChange);
       };
     };
     const stopPointer = listen(pointer);
     const stopMotion = listen(motion);
-    document.addEventListener('visibilitychange', sync);
-    // Invalidation has no layout read; only a coalesced pointer frame measures.
-    window.addEventListener('resize', onViewportChange, { passive: true });
-    window.addEventListener('scroll', onViewportChange, { passive: true });
-    checkVisibility();
+    document.addEventListener('visibilitychange', onEnvironmentChange);
     if (typeof window.IntersectionObserver === 'function') {
-      observer = new window.IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
-        sync();
-      }, { threshold: .02 });
-      observer.observe(svg);
+      try {
+        observer = new window.IntersectionObserver(([entry]) => {
+          if (!mounted || !entry) return;
+          visible = entry.isIntersecting;
+          sync();
+        }, { threshold: .02 });
+        observer.observe(svg);
+      } catch {
+        observer?.disconnect();
+        observer = null;
+      }
     }
-    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { geometry = null; }) : null;
+    checkVisibility();
+    const resize = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(() => {
+      if (mounted && active) resetPosition();
+    }) : null;
     resize?.observe(svg);
+    const fontsSettled = () => { if (mounted && active) resetPosition(); };
+    void document.fonts?.ready.then(fontsSettled, fontsSettled);
 
     return () => {
+      mounted = false;
+      active = false;
       observer?.disconnect();
       resize?.disconnect();
       stopPointer();
       stopMotion();
-      document.removeEventListener('visibilitychange', sync);
-      window.removeEventListener('resize', onViewportChange);
-      window.removeEventListener('scroll', onViewportChange);
+      document.removeEventListener('visibilitychange', onEnvironmentChange);
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
       if (viewportFrame !== null) window.cancelAnimationFrame(viewportFrame);
       setTracking(false);
-      reset();
+      syncViewportListeners();
+      resetPosition();
+      eyelid.style.removeProperty('transform');
       svg.dataset.eyeMotion = 'off';
     };
   }, []);
 
   return (
-    <svg ref={artwork} className="hero-image hero-artwork" data-eye-motion="off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1100" preserveAspectRatio="xMidYMid slice" fill="none" role="img" aria-label={label} focusable="false">
-      <title>Altzavod — звук под своим знаком</title>
-      <desc>Красная буква А, треугольная колонка с всевидящим глазом и басовым динамиком. Стальные грани, трафаретные лучи и фактура заводской стены.</desc>
-      <defs>
-        <linearGradient id={`${prefix}-wall`} x1="0" y1="0" x2="900" y2="1100" gradientUnits="userSpaceOnUse"><stop stopColor="#252529"/><stop offset=".45" stopColor="#111114"/><stop offset="1" stopColor="#09090b"/></linearGradient>
-        <radialGradient id={`${prefix}-red-haze`} cx="0" cy="0" r="1" gradientTransform="translate(680 555) rotate(140) scale(600 470)" gradientUnits="userSpaceOnUse"><stop stopColor="#991b1b" stopOpacity=".3"/><stop offset="1" stopColor="#991b1b" stopOpacity="0"/></radialGradient>
-        <linearGradient id={`${prefix}-steel`} x1="155" y1="31" x2="230" y2="206" gradientUnits="userSpaceOnUse"><stop stopColor="#a1a1aa"/><stop offset=".5" stopColor="#52525b"/><stop offset="1" stopColor="#303036"/></linearGradient>
-        <pattern id={`${prefix}-wall-grid`} width="90" height="90" patternUnits="userSpaceOnUse"><path d="M90 0H0v90" stroke="#f4f4f5" strokeOpacity=".035"/></pattern>
-        <pattern id={`${prefix}-stencil-grain`} width="108" height="92" patternUnits="userSpaceOnUse"><path d="m9 19 3-1m37 3 6-1m28 20 2-3M19 70l4-1m49 12 5-1M90 8h2M39 49h2" stroke="#f4f4f5" strokeOpacity=".11" strokeWidth="1.4"/><path d="m12 42 13-1m27 35 10-1m23-20 10-1" stroke="#09090b" strokeOpacity=".5" strokeWidth="2"/></pattern>
-        <pattern id={`${prefix}-relief`} width="52" height="52" patternUnits="userSpaceOnUse"><path d="m26 0 26 26-26 26L0 26Z" fill="#6e1419"/><path d="m26 0 26 26H26Z" fill="#991b1b"/><path d="M0 26h26v26Z" fill="#3b1014"/></pattern>
-        <clipPath id={`${prefix}-eye-clip`} clipPathUnits="userSpaceOnUse"><path d="M122 96q24-28 49 0-25 24-49 0Z" /></clipPath>
-      </defs>
-      <path fill={`url(#${prefix}-wall)`} d="M0 0h900v1100H0Z"/>
-      <path fill={`url(#${prefix}-wall-grid)`} d="M0 0h900v1100H0Z"/>
-      <path fill={`url(#${prefix}-red-haze)`} d="M0 0h900v1100H0Z"/>
-      <g stroke="#d4d4d8" strokeOpacity=".13">
-        <path d="M450 105 835 941H65Zm0 31 365 790H85Z"/>
-        <path d="m450 482-128-339m128 339 5-382m-5 382 142-339m-142 339 267-257m-267 257 344-137m-344 137 391 5m-391-5L113 333m337 149L69 500m381-18L119 659m331-177L234 820m216-338 253 288"/>
-      </g>
-      <path d="m34 163 106 22-65 121Z" fill="#d4d4d8" opacity=".18"/>
-      <path d="m34 163 41 143-52-55Z" fill="#a1a1aa" opacity=".2"/>
-      <path d="M755 90h108v196H755Z" fill={`url(#${prefix}-relief)`} opacity=".65"/>
-      <path d="m766 108 82 113-91 30Z" fill="#d4d4d8" opacity=".65"/>
-      <path d="m766 108-9 143-20-76Z" fill="#52525b"/>
-      <path d="M38 933h824M52 951h796" stroke="#d4d4d8" strokeOpacity=".22"/>
-      <path d="M0 976h900v124H0Z" fill="#09090b" opacity=".5"/>
-      <path d="m216 976-88 124m347-124 12 124m201-124 113 124M0 1031h900" stroke="#d4d4d8" strokeOpacity=".08"/>
-      <g transform="translate(142 240) scale(2.45)">
-        <path d="m155 31 27 14 48 161h-23Z" fill={`url(#${prefix}-steel)`}/>
-        <path d="m155 31 52 175H75Z" fill="#09090b"/>
-        <path d="m159 45 44 153H88l26-57h70m-70-14 32-70h10l21 70Z" stroke="#d4d4d8" strokeWidth="3.5" strokeLinejoin="round"/>
-        <path d="M4 206 90 31h30L34 206ZM81 129l44-89h27l-44 89Zm-7 15h27l-30 62H44Z" fill="#dc2626"/>
-        <path d="m153 50 2 9m-16-3 4 8m-19 2 7 6m-17 7 9 3m-14 10 10 1m48-37-3 8m17 2-6 7m15 7-9 3m12 11-9-1" stroke="#f4f4f5" strokeWidth="3" strokeLinecap="square"/>
-        <g className="hero-eye-blink">
-          <path d="M122 96q24-28 49 0-25 24-49 0Z" fill="#f4f4f5"/>
-          <path d="m123 96 16 1m17-2 14-2" stroke="#09090b" strokeWidth="2"/>
-          <g clipPath={`url(#${prefix}-eye-clip)`}>
-            <g ref={pupil} className="hero-eye-pupil">
-              <circle cx="147" cy="95" r="10" fill="#09090b"/>
-              <circle cx="150" cy="92" r="2.5" fill="#f4f4f5"/>
-            </g>
-          </g>
-        </g>
-        <path d="m129 113-5 6m18-5-1 7m15-9 3 7m7-9 6 5" stroke="#f4f4f5" strokeWidth="2.5"/>
-        <circle cx="145" cy="164" r="30" fill="#71717a"/>
-        <circle cx="145" cy="164" r="25" fill="#09090b"/>
-        <path d="M122 166q23 25 46 0a25 25 0 0 1-46 0Z" fill="#a1a1aa"/>
-        <circle cx="145" cy="164" r="10" fill="#d4d4d8"/>
-        <path d="m181 53 38 128-12-12ZM93 190h8m83 0h8" stroke="#f4f4f5" strokeOpacity=".28" strokeWidth="2"/>
-        <path d="m69 124 11-2m17-54 6-1m-49 99 8-1" stroke="#09090b" strokeWidth="2"/>
-      </g>
-      <path d="M0 0h900v1100H0Z" fill={`url(#${prefix}-stencil-grain)`}/>
-      <g stroke="#dc2626" strokeWidth="3"><path d="M42 74h49m-49 0v49m767 760h49v-49M42 878v49h49"/></g>
-      <g fill="#d4d4d8" opacity=".55"><path d="m176 121 8 17h-16Zm595 628 8 17h-16Z"/><path d="M228 969h70v3h-70Zm336 0h110v3H564Z"/></g>
+    <svg ref={artwork} className="hero-image hero-artwork" data-eye-motion="off" xmlns="http://www.w3.org/2000/svg" viewBox={EYE_VIEW_BOX} preserveAspectRatio="xMidYMid meet" fill="none" role="img" aria-label={label} focusable="false">
+      <title>Altzavod — свой взгляд на музыку</title>
+      <desc>Графический глаз с концентрическими кольцами и расходящимися трафаретными лучами.</desc>
+      <EyeGlyph id={prefix} pupilRef={pupil} blinkClassName="hero-eye-blink" pupilClassName="hero-eye-pupil" ink="#09090b" paper="#f4f4f5" />
     </svg>
   );
 }

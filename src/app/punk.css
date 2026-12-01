@@ -41,6 +41,8 @@
 .footer-rug-zone {
   position: relative;
   isolation: isolate;
+  contain: layout style paint;
+  overflow-clip-margin: 24px;
   margin: 0 0 32px;
   padding: 16px 12px;
   overflow: hidden;
@@ -49,6 +51,8 @@
 }
 .footer-rug-art {
   position: relative;
+  contain: layout style paint;
+  overflow-clip-margin: 24px;
   z-index: 0;
   width: 100%;
   height: clamp(128px, 42vw, 176px);
@@ -60,7 +64,6 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(3px 3px 0 var(--elevation-shadow));
 }
 .rug-console { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .rug-hint { border-left: 3px solid var(--accent); padding-left: 10px; color: var(--text-primary); font-family: var(--font-tech), monospace; font-size: 11px; line-height: 1.5; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
@@ -77,6 +80,7 @@
 .rug-surface:active { cursor: grabbing; }
 .rug-surface:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .rug-surface [data-rug-band], .rug-surface [data-rug-fringe] { pointer-events: none; }
+.footer-rug-zone[data-rug-awake='true'] .footer-rug-runner { will-change: transform; }
 .rug-key-marker { position: absolute; top: 5%; bottom: 5%; left: calc(var(--rug-position) * 100%); width: 4px; border-inline: 1px solid #fff; background: rgb(255 255 255 / 18%); box-shadow: -1px 0 0 #09090b, 1px 0 0 #09090b; opacity: 0; pointer-events: none; }
 .rug-surface:focus-visible .rug-key-marker { opacity: 1; }
 .rug-audio-status { margin-top: 10px; color: #f4f4f5; font-size: 12px; line-height: 1.5; }
