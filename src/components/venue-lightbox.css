@@ -16,13 +16,13 @@
   box-shadow: 6px 6px 0 var(--border-frame);
   opacity: 0;
   transform: translate3d(0, 18px, 0);
-  transition: opacity 220ms ease-out, transform 220ms cubic-bezier(.22, 1, .36, 1);
+  transition: opacity 280ms var(--motion-ease), transform 280ms var(--motion-ease);
   overscroll-behavior: contain;
 }
 .venue-lightbox[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .venue-lightbox[data-state="open"] { opacity: 1; transform: translate3d(0, 0, 0); }
 .venue-lightbox[data-state="closing"] { opacity: 0; transform: translate3d(0, 12px, 0); transition-duration: 180ms; }
-.venue-lightbox::backdrop { background: var(--dialog-backdrop); opacity: 0; transition: opacity 220ms ease-out; }
+.venue-lightbox::backdrop { background: var(--dialog-backdrop); opacity: 0; transition: opacity 280ms var(--motion-ease); }
 .venue-lightbox[data-state="open"]::backdrop { opacity: 1; }
 .venue-lightbox[data-state="closing"]::backdrop { opacity: 0; transition-duration: 180ms; }
 .venue-lightbox-header { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }

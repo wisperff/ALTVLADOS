@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { dampPoint, motionDelta, type MotionPoint } from '@/lib/motion';
 
 export function AmbientStage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -30,6 +31,10 @@ export function AmbientStage({ children }: { children: ReactNode }) {
     let viewportFrame: number | null = null;
     let geometry: DOMRect | null = null;
     let point: { x: number; y: number } | null = null;
+    let targetDirty = false;
+    let previousFrame = 0;
+    const current: MotionPoint = { x: 0, y: 0 };
+    const target: MotionPoint = { x: 0, y: 0 };
     let observer: IntersectionObserver | null = null;
 
     const reset = () => {
@@ -37,6 +42,9 @@ export function AmbientStage({ children }: { children: ReactNode }) {
       frame = null;
       point = null;
       geometry = null;
+      targetDirty = false;
+      previousFrame = 0;
+      current.x = current.y = target.x = target.y = 0;
       if (moved) {
         photo?.style.removeProperty('transform');
         symbol?.style.removeProperty('transform');
@@ -44,17 +52,49 @@ export function AmbientStage({ children }: { children: ReactNode }) {
       }
     };
 
-    const update = () => {
+    const update = (now: number) => {
       frame = null;
-      if (!mounted || !tracking || !point || !photo || !symbol) return;
-      geometry ||= stage.getBoundingClientRect();
-      if (geometry.width <= 0 || geometry.height <= 0) { reset(); return; }
-      const clamp = (value: number) => Math.max(-1, Math.min(1, value));
-      const x = Number((clamp((point.x - geometry.left) / geometry.width * 2 - 1) * 5).toFixed(3));
-      const y = Number((clamp((point.y - geometry.top) / geometry.height * 2 - 1) * 5).toFixed(3));
-      photo.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      symbol.style.transform = `translate3d(${-x}px, ${-y}px, 0)`;
-      moved = true;
+      if (!mounted || !tracking || !photo || !symbol) return;
+      if (targetDirty && point) {
+        targetDirty = false;
+        geometry ||= stage.getBoundingClientRect();
+        if (geometry.width <= 0 || geometry.height <= 0) { reset(); return; }
+        const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+        target.x = clamp((point.x - geometry.left) / geometry.width * 2 - 1) * 5;
+        target.y = clamp((point.y - geometry.top) / geometry.height * 2 - 1) * 5;
+      }
+      const moving = dampPoint(current, target, motionDelta(now, previousFrame));
+      previousFrame = now;
+      if (!moving && current.x === 0 && current.y === 0) {
+        if (moved) {
+          photo.style.removeProperty('transform');
+          symbol.style.removeProperty('transform');
+          moved = false;
+        }
+      } else {
+        const x = Number(current.x.toFixed(3));
+        const y = Number(current.y.toFixed(3));
+        photo.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        symbol.style.transform = `translate3d(${-x}px, ${-y}px, 0)`;
+        moved = true;
+      }
+      if (moving) frame = window.requestAnimationFrame(update);
+      else previousFrame = 0;
+    };
+
+    const queueFrame = () => {
+      if (!mounted || !tracking || frame !== null || (!targetDirty && current.x === target.x && current.y === target.y)) return;
+      previousFrame = 0;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    const returnToCenter = () => {
+      point = null;
+      geometry = null;
+      targetDirty = false;
+      target.x = target.y = 0;
+      if (current.x === 0 && current.y === 0) reset();
+      else queueFrame();
     };
 
     const onPointerMove = (event: Event) => {
@@ -62,7 +102,8 @@ export function AmbientStage({ children }: { children: ReactNode }) {
       if (pointer.pointerType === 'touch') { reset(); return; }
       if (!tracking || !Number.isFinite(pointer.clientX) || !Number.isFinite(pointer.clientY)) return;
       point = { x: pointer.clientX, y: pointer.clientY };
-      if (frame === null) frame = window.requestAnimationFrame(update);
+      targetDirty = true;
+      queueFrame();
     };
 
     const setTracking = (enabled: boolean) => {
@@ -71,10 +112,14 @@ export function AmbientStage({ children }: { children: ReactNode }) {
       tracking = enabled;
       if (enabled) {
         stage.addEventListener('pointermove', onPointerMove, { passive: true });
-        stage.addEventListener('pointerleave', reset);
+        stage.addEventListener('pointerleave', returnToCenter);
+        stage.addEventListener('pointercancel', returnToCenter);
+        window.addEventListener('blur', returnToCenter);
       } else {
         stage.removeEventListener('pointermove', onPointerMove);
-        stage.removeEventListener('pointerleave', reset);
+        stage.removeEventListener('pointerleave', returnToCenter);
+        stage.removeEventListener('pointercancel', returnToCenter);
+        window.removeEventListener('blur', returnToCenter);
         reset();
       }
     };
@@ -114,7 +159,7 @@ export function AmbientStage({ children }: { children: ReactNode }) {
     const invalidate = () => {
       if (!mounted) return;
       geometry = null;
-      if (point) reset();
+      if (point) targetDirty = true;
       // With an observer, viewport changes invalidate only: the next pointer frame measures once.
       if (!observer && watchingViewport && viewportFrame === null && desktop.matches && !reducedMotion.matches && !document.hidden) {
         viewportFrame = window.requestAnimationFrame(checkVisibility);

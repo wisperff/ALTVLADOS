@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import type { VenueFeature } from '@/data/site';
 import { assetPath } from '@/lib/assetPath';
+import { dampPoint, motionDelta, type MotionPoint } from '@/lib/motion';
 import { Icon } from './Icon';
 import { Reveal } from './Reveal';
 
@@ -34,6 +35,10 @@ export function VenueFeatureCard({
     let viewportFrame: number | null = null;
     let geometry: DOMRect | null = null;
     let point: { x: number; y: number } | null = null;
+    let targetDirty = false;
+    let previousFrame = 0;
+    const current: MotionPoint = { x: 0, y: 0 };
+    const target: MotionPoint = { x: 0, y: 0 };
     let observer: IntersectionObserver | null = null;
 
     const reset = () => {
@@ -41,32 +46,63 @@ export function VenueFeatureCard({
       frame = null;
       point = null;
       geometry = null;
+      targetDirty = false;
+      previousFrame = 0;
+      current.x = current.y = target.x = target.y = 0;
       if (moved) photo.style.removeProperty('transform');
       moved = false;
     };
 
-    const update = () => {
+    const update = (now: number) => {
       frame = null;
-      if (!mounted || !tracking || !point) return;
-      geometry ||= card.getBoundingClientRect();
-      if (geometry.width <= 0 || geometry.height <= 0) { reset(); return; }
-      const clamp = (value: number) => Math.max(-1, Math.min(1, value));
-      const x = Number((clamp((point.x - geometry.left) / geometry.width * 2 - 1) * 6).toFixed(3));
-      const y = Number((clamp((point.y - geometry.top) / geometry.height * 2 - 1) * 6).toFixed(3));
-      photo.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      moved = true;
+      if (!mounted || !tracking) return;
+      if (targetDirty && point) {
+        targetDirty = false;
+        geometry ||= card.getBoundingClientRect();
+        if (geometry.width <= 0 || geometry.height <= 0) { reset(); return; }
+        const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+        target.x = clamp((point.x - geometry.left) / geometry.width * 2 - 1) * 6;
+        target.y = clamp((point.y - geometry.top) / geometry.height * 2 - 1) * 6;
+      }
+      const moving = dampPoint(current, target, motionDelta(now, previousFrame));
+      previousFrame = now;
+      if (!moving && current.x === 0 && current.y === 0) {
+        if (moved) photo.style.removeProperty('transform');
+        moved = false;
+      } else {
+        photo.style.transform = `translate3d(${Number(current.x.toFixed(3))}px, ${Number(current.y.toFixed(3))}px, 0)`;
+        moved = true;
+      }
+      if (moving) frame = window.requestAnimationFrame(update);
+      else previousFrame = 0;
+    };
+
+    const queueFrame = () => {
+      if (!mounted || !tracking || frame !== null || (!targetDirty && current.x === target.x && current.y === target.y)) return;
+      previousFrame = 0;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    const returnToCenter = () => {
+      point = null;
+      geometry = null;
+      targetDirty = false;
+      target.x = target.y = 0;
+      if (current.x === 0 && current.y === 0) reset();
+      else queueFrame();
     };
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === 'touch') { reset(); return; }
       if (!tracking || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return;
       point = { x: event.clientX, y: event.clientY };
-      if (frame === null) frame = window.requestAnimationFrame(update);
+      targetDirty = true;
+      queueFrame();
     };
 
     const onPointerStart = (event: PointerEvent) => {
       if (!tracking || event.pointerType === 'touch') { reset(); return; }
-      geometry = card.getBoundingClientRect();
+      geometry = null;
       onPointerMove(event);
     };
 
@@ -78,16 +114,16 @@ export function VenueFeatureCard({
         card.addEventListener('pointerenter', onPointerStart, { passive: true });
         card.addEventListener('pointerdown', onPointerStart, { passive: true });
         card.addEventListener('pointermove', onPointerMove, { passive: true });
-        card.addEventListener('pointerleave', reset);
-        card.addEventListener('pointercancel', reset);
-        window.addEventListener('blur', reset);
+        card.addEventListener('pointerleave', returnToCenter);
+        card.addEventListener('pointercancel', returnToCenter);
+        window.addEventListener('blur', returnToCenter);
       } else {
         card.removeEventListener('pointerenter', onPointerStart);
         card.removeEventListener('pointerdown', onPointerStart);
         card.removeEventListener('pointermove', onPointerMove);
-        card.removeEventListener('pointerleave', reset);
-        card.removeEventListener('pointercancel', reset);
-        window.removeEventListener('blur', reset);
+        card.removeEventListener('pointerleave', returnToCenter);
+        card.removeEventListener('pointercancel', returnToCenter);
+        window.removeEventListener('blur', returnToCenter);
         reset();
       }
     };
@@ -124,7 +160,8 @@ export function VenueFeatureCard({
 
     const invalidate = () => {
       if (!mounted) return;
-      reset();
+      geometry = null;
+      if (point) targetDirty = true;
       if (!observer && watchingViewport && viewportFrame === null && pointer.matches && !motion.matches && !document.hidden) {
         viewportFrame = window.requestAnimationFrame(checkVisibility);
       }

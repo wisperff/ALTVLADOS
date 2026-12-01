@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useId, useRef } from 'react';
+import { dampPoint, motionDelta, type MotionPoint } from '@/lib/motion';
 import { EyeGlyph, EYE_IRIS_CENTER, EYE_VIEW_BOX } from './EyeGlyph';
 import './hero-eye.css';
 
 const POINTER_QUERY = '(min-width: 768px) and (hover: hover) and (pointer: fine)';
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const [, , VIEW_WIDTH, VIEW_HEIGHT] = EYE_VIEW_BOX.split(' ').map(Number);
-const clamp = (value: number) => Math.max(-3, Math.min(3, value));
-const quantize = (value: number) => Math.round(value * 2) / 2;
 const randomDelay = (minimum: number, maximum: number) => minimum + Math.random() * (maximum - minimum);
 type EyeGeometry = { x: number; y: number; xx: number; xy: number; yx: number; yy: number };
 
@@ -23,7 +22,6 @@ export function HeroArtwork({ label }: { label: string }) {
     const iris = pupil.current;
     const eyelid = svg?.querySelector<SVGGElement>('.hero-eye-blink');
     if (!svg || !iris || !eyelid) return;
-    const stage = svg.closest('.hero-art') || svg;
     const pointer = window.matchMedia(POINTER_QUERY);
     const motion = window.matchMedia(MOTION_QUERY);
     let mounted = true;
@@ -32,32 +30,41 @@ export function HeroArtwork({ label }: { label: string }) {
     let tracking = false;
     let scrollListening = false;
     let resizeListening = false;
+    let blurred = false;
+    let cursorAway = false;
+    let hasPointer = false;
+    let pointerPending = false;
     let frame: number | null = null;
     let viewportFrame: number | null = null;
     let idleTimer: number | null = null;
-    let tremorTimer: number | null = null;
     let blinkTimer: number | null = null;
-    let tremorUntil = 0;
-    let nextBlink = 0;
-    let point: { x: number; y: number } | null = null;
-    let base = { x: 0, y: 0 };
-    let tremor = { x: 0, y: 0 };
+    let blinkCleanupTimer: number | null = null;
+    let previousFrame = 0;
+    const point: MotionPoint = { x: 0, y: 0 };
+    const current: MotionPoint = { x: 0, y: 0 };
+    const target: MotionPoint = { x: 0, y: 0 };
     let geometry: EyeGeometry | null = null;
     let observer: IntersectionObserver | null = null;
 
-    function stopTremor() {
-      if (tremorTimer !== null) window.clearTimeout(tremorTimer);
-      tremorTimer = null;
-      tremor = { x: 0, y: 0 };
+    function stopIdle() {
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+
+    function stopBlink() {
+      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+      if (blinkCleanupTimer !== null) window.clearTimeout(blinkCleanupTimer);
+      blinkTimer = blinkCleanupTimer = null;
+      delete eyelid!.dataset.blinking;
     }
 
     function resetPosition() {
       if (frame !== null) window.cancelAnimationFrame(frame);
       frame = null;
-      point = null;
-      base = { x: 0, y: 0 };
+      previousFrame = 0;
+      hasPointer = pointerPending = false;
+      current.x = current.y = target.x = target.y = 0;
       geometry = null;
-      stopTremor();
       iris!.style.removeProperty('transform');
     }
 
@@ -86,102 +93,136 @@ export function HeroArtwork({ label }: { label: string }) {
       };
     }
 
-    function update() {
+    function update(now: number) {
       frame = null;
       if (!mounted || !active) return;
-      geometry ||= measure();
-      if (!geometry) return;
-      if (point) {
-        base = {
-          x: quantize(clamp((point.x - geometry.x) / 140 * 3)),
-          y: quantize(clamp((point.y - geometry.y) / 140 * 3)),
-        };
+      if (pointerPending) {
+        geometry ||= measure();
+        if (geometry) {
+          const x = point.x - geometry.x;
+          const y = point.y - geometry.y;
+          const localX = (x * geometry.xx + y * geometry.xy) / 140;
+          const localY = (x * geometry.yx + y * geometry.yy) / 140;
+          const radius = Math.hypot(localX, localY);
+          const saturation = radius > 0 ? Math.tanh(radius) * .9999 / radius : 0;
+          target.x = localX * saturation * 22;
+          target.y = localY * saturation * 11;
+        }
+        pointerPending = false;
       }
-      // Motion is bounded in screen pixels, independent of the SVG's responsive scale.
-      const x = clamp(base.x + tremor.x);
-      const y = clamp(base.y + tremor.y);
-      const dx = Math.round((x * geometry.xx + y * geometry.xy) * 1000) / 1000;
-      const dy = Math.round((x * geometry.yx + y * geometry.yy) * 1000) / 1000;
-      iris!.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      const moving = dampPoint(current, target, motionDelta(now, previousFrame));
+      iris!.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+      previousFrame = moving ? now : 0;
+      if (moving) frame = window.requestAnimationFrame(update);
     }
 
     function scheduleUpdate() {
-      if (mounted && active && frame === null) frame = window.requestAnimationFrame(update);
-    }
-
-    function runTremor() {
-      tremorTimer = null;
-      if (!mounted || !active || !tracking) return;
-      if (window.performance.now() >= tremorUntil) {
-        tremor = { x: 0, y: 0 };
-        scheduleUpdate();
-        return;
+      if (mounted && active && frame === null) {
+        previousFrame = 0;
+        frame = window.requestAnimationFrame(update);
       }
-      tremor = { x: Math.random() < .5 ? -.5 : .5, y: Math.random() < .5 ? -.5 : .5 };
-      scheduleUpdate();
-      tremorTimer = window.setTimeout(runTremor, Math.min(40, tremorUntil - window.performance.now()));
     }
 
-    function blink() {
-      if (blinkTimer !== null) return;
-      eyelid!.style.transform = 'scaleY(0.06)';
+    function center() {
+      hasPointer = pointerPending = false;
+      target.x = target.y = 0;
+      geometry = null;
+      scheduleUpdate();
+    }
+
+    function finishBlink() {
+      if (blinkCleanupTimer !== null) window.clearTimeout(blinkCleanupTimer);
+      blinkCleanupTimer = null;
+      delete eyelid!.dataset.blinking;
+      scheduleBlink();
+    }
+
+    function onAnimationEnd(event: AnimationEvent) {
+      if (event.target === eyelid && event.animationName === 'hero-eye-blink') finishBlink();
+    }
+
+    function scheduleBlink() {
+      if (!mounted || !active || blurred || cursorAway || blinkTimer !== null || blinkCleanupTimer !== null) return;
       blinkTimer = window.setTimeout(() => {
         blinkTimer = null;
-        if (mounted) eyelid!.style.removeProperty('transform');
-      }, 70);
-      nextBlink = window.performance.now() + randomDelay(7000, 11000);
+        if (!mounted || !active || blurred || cursorAway) return;
+        eyelid!.dataset.blinking = 'true';
+        blinkCleanupTimer = window.setTimeout(finishBlink, 230);
+      }, randomDelay(7000, 11000));
     }
 
-    function scheduleIdle() {
-      if (!mounted || !active || idleTimer !== null) return;
+    function scheduleIdle(first = true) {
+      if (!mounted || !active || blurred || cursorAway || idleTimer !== null) return;
       idleTimer = window.setTimeout(() => {
         idleTimer = null;
-        if (!mounted || !active) return;
-        point = null;
-        stopTremor();
-        const offset = () => (Math.random() < .5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3));
-        base = { x: offset(), y: offset() };
-        if (window.performance.now() >= nextBlink) blink();
+        if (!mounted || !active || blurred || cursorAway) return;
+        hasPointer = pointerPending = false;
+        const angle = Math.random() * Math.PI * 2;
+        const radius = Math.random() < .35 ? 0 : randomDelay(.12, .35);
+        target.x = Math.cos(angle) * radius * 22;
+        target.y = Math.sin(angle) * radius * 11;
         scheduleUpdate();
-        scheduleIdle();
-      }, randomDelay(800, 2500));
+        scheduleIdle(false);
+      }, first ? randomDelay(2500, 3500) : randomDelay(2500, 4500));
     }
 
     function onPointerMove(event: Event) {
       const cursor = event as PointerEvent;
       if (!tracking || cursor.pointerType === 'touch' || !Number.isFinite(cursor.clientX) || !Number.isFinite(cursor.clientY)) return;
-      point = { x: cursor.clientX, y: cursor.clientY };
-      tremorUntil = window.performance.now() + 160;
-      if (tremorTimer === null) {
-        tremorTimer = window.setTimeout(runTremor, 40);
-      }
-      if (idleTimer !== null) window.clearTimeout(idleTimer);
-      idleTimer = null;
+      point.x = cursor.clientX;
+      point.y = cursor.clientY;
+      hasPointer = pointerPending = true;
+      cursorAway = false;
+      svg!.dataset.eyeMotion = 'on';
+      stopIdle();
       scheduleIdle();
+      scheduleBlink();
       scheduleUpdate();
+    }
+
+    function onPointerLeave() {
+      if (!mounted || !active) return;
+      cursorAway = true;
+      svg!.dataset.eyeMotion = 'off';
+      stopIdle();
+      stopBlink();
+      center();
+    }
+
+    function onBlur() {
+      if (!mounted) return;
+      blurred = true;
+      stopIdle();
+      stopBlink();
+      center();
+      sync();
+    }
+
+    function onFocus() {
+      if (!mounted) return;
+      blurred = cursorAway = false;
+      onEnvironmentChange();
     }
 
     function setTracking(enabled: boolean) {
       if (tracking === enabled) return;
       tracking = enabled;
       if (enabled) {
-        stage.addEventListener('pointermove', onPointerMove, { passive: true });
-        stage.addEventListener('pointerleave', resetPosition);
-        stage.addEventListener('pointercancel', resetPosition);
-        window.addEventListener('blur', resetPosition);
+        window.addEventListener('pointermove', onPointerMove, { passive: true });
+        document.addEventListener('mouseleave', onPointerLeave);
+        window.addEventListener('pointercancel', onPointerLeave);
       } else {
-        stage.removeEventListener('pointermove', onPointerMove);
-        stage.removeEventListener('pointerleave', resetPosition);
-        stage.removeEventListener('pointercancel', resetPosition);
-        window.removeEventListener('blur', resetPosition);
-        resetPosition();
+        window.removeEventListener('pointermove', onPointerMove);
+        document.removeEventListener('mouseleave', onPointerLeave);
+        window.removeEventListener('pointercancel', onPointerLeave);
+        center();
       }
     }
 
     function syncViewportListeners() {
-      const fallback = !observer && !motion.matches && !document.hidden;
+      const fallback = !observer && !motion.matches && !document.hidden && !blurred;
       const scroll = mounted && (tracking || fallback);
-      const resize = mounted && (active || fallback);
+      const resize = mounted && ((active && !blurred) || fallback);
       if (scroll !== scrollListening) {
         scrollListening = scroll;
         if (scroll) window.addEventListener('scroll', onViewportChange, { passive: true });
@@ -199,19 +240,18 @@ export function HeroArtwork({ label }: { label: string }) {
       const enabled = visible && !motion.matches && !document.hidden;
       if (active !== enabled) {
         active = enabled;
-        if (enabled) {
-          nextBlink = window.performance.now() + randomDelay(7000, 11000);
-          scheduleIdle();
-        } else {
-          if (idleTimer !== null) window.clearTimeout(idleTimer);
-          if (blinkTimer !== null) window.clearTimeout(blinkTimer);
-          idleTimer = blinkTimer = null;
-          eyelid!.style.removeProperty('transform');
+        if (!enabled) {
+          stopIdle();
+          stopBlink();
           resetPosition();
         }
       }
-      svg!.dataset.eyeMotion = enabled ? 'on' : 'off';
-      setTracking(enabled && pointer.matches);
+      svg!.dataset.eyeMotion = enabled && !blurred && !cursorAway ? 'on' : 'off';
+      setTracking(enabled && pointer.matches && !blurred);
+      if (enabled && !blurred && !cursorAway) {
+        scheduleIdle();
+        scheduleBlink();
+      }
       if (!enabled && viewportFrame !== null) {
         window.cancelAnimationFrame(viewportFrame);
         viewportFrame = null;
@@ -229,8 +269,12 @@ export function HeroArtwork({ label }: { label: string }) {
 
     function onViewportChange() {
       if (!mounted) return;
-      resetPosition();
-      if (!observer && !motion.matches && !document.hidden && viewportFrame === null) {
+      geometry = null;
+      if (active && hasPointer) {
+        pointerPending = true;
+        scheduleUpdate();
+      }
+      if (!observer && !motion.matches && !document.hidden && !blurred && viewportFrame === null) {
         viewportFrame = window.requestAnimationFrame(checkVisibility);
       }
     }
@@ -252,6 +296,9 @@ export function HeroArtwork({ label }: { label: string }) {
     const stopPointer = listen(pointer);
     const stopMotion = listen(motion);
     document.addEventListener('visibilitychange', onEnvironmentChange);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    eyelid.addEventListener('animationend', onAnimationEnd);
     if (typeof window.IntersectionObserver === 'function') {
       try {
         observer = new window.IntersectionObserver(([entry]) => {
@@ -267,10 +314,10 @@ export function HeroArtwork({ label }: { label: string }) {
     }
     checkVisibility();
     const resize = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(() => {
-      if (mounted && active) resetPosition();
+      if (mounted) onViewportChange();
     }) : null;
     resize?.observe(svg);
-    const fontsSettled = () => { if (mounted && active) resetPosition(); };
+    const fontsSettled = () => { if (mounted) onViewportChange(); };
     void document.fonts?.ready.then(fontsSettled, fontsSettled);
 
     return () => {
@@ -281,13 +328,15 @@ export function HeroArtwork({ label }: { label: string }) {
       stopPointer();
       stopMotion();
       document.removeEventListener('visibilitychange', onEnvironmentChange);
-      if (idleTimer !== null) window.clearTimeout(idleTimer);
-      if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      eyelid.removeEventListener('animationend', onAnimationEnd);
+      stopIdle();
+      stopBlink();
       if (viewportFrame !== null) window.cancelAnimationFrame(viewportFrame);
       setTracking(false);
       syncViewportListeners();
       resetPosition();
-      eyelid.style.removeProperty('transform');
       svg.dataset.eyeMotion = 'off';
     };
   }, []);
